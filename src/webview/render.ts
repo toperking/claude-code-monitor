@@ -11,6 +11,7 @@ import {
   FlowAlien, FlowModel, FlowPill, Layout, Palette, Pt, cubic, formatModel, hhmmss, num1, pillInfo,
   routeIn, routeOut, routeRejected, route, tailChipWidth, tailWeight, AlienReachUnits,
 } from '../core/model';
+import { outputPreview } from '../core/terminalText';
 import { SessionStatus, ToolCallDto, ToolResult, isActive } from '../core/types';
 
 const UI = '"Segoe UI Variable", "Segoe UI", "Microsoft JhengHei UI", system-ui, sans-serif';
@@ -485,8 +486,17 @@ export class FlowRenderer {
     c.globalAlpha *= open;
     this.lineSeg(x + 10, y + Layout.PillH, x + p.w - 10, y + Layout.PillH, rgba(p.color, 0.25), 1);
     const chars = Math.max(8, Math.floor((p.w - 150) / 6.2));
-    p.recent.forEach((cl, i) => {
-      const cy = y + Layout.PillH + Layout.ExpandedPad / 2 + i * Layout.ExpandedRowH + Layout.ExpandedRowH / 2;
+    let rowTop = y + Layout.PillH + Layout.ExpandedPad / 2;
+    p.recent.forEach(cl => {
+      const cy = rowTop + Layout.ExpandedRowH / 2;
+      const out = outputPreview(cl.output);
+      rowTop += Layout.ExpandedRowH + out.length * Layout.OutputLineH;
+      // 終端機樣式的輸出：在該筆呼叫下方縮排、淡色，左邊一條細線
+      if (out.length > 0) {
+        const top = cy + Layout.ExpandedRowH / 2 - 2;
+        this.lineSeg(x + 18, top, x + 18, top + out.length * Layout.OutputLineH - 2, rgba(p.color, 0.35), 1);
+        out.forEach((line, j) => this.text(shorten(line, Math.max(8, Math.floor((p.w - 56) / 5.6))), x + 26, top + j * Layout.OutputLineH + Layout.OutputLineH / 2 - 1, 9.5, Palette.Sub, { mono: true }));
+      }
       const mark = cl.result === ToolResult.Ok ? '✓' : cl.result === ToolResult.Failed ? '✕' : '…';
       this.text(mark, x + 14, cy, 10.5, cl.result === ToolResult.Ok ? Palette.Ok : cl.result === ToolResult.Failed ? Palette.Fail : Palette.Warn, { mono: true });
       this.text(hhmmss(cl.time), x + 28, cy, 10.5, Palette.Sub, { mono: true });

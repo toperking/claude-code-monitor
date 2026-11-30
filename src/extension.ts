@@ -110,9 +110,7 @@ export class MonitorHub implements vscode.Disposable {
     const cfg = vscode.workspace.getConfiguration('claudeMonitor');
     void t.webview.postMessage({
       type: 'config', bubbles: cfg.get<boolean>('bubbles', true), freeIdle: cfg.get<boolean>('freeIdle', true),
-      maxFps: Math.min(60, Math.max(10, cfg.get<number>('maxFps', 30))),
-      terminalConsole: cfg.get<boolean>('terminalConsole', true),
-    });
+      maxFps: Math.min(60, Math.max(10, cfg.get<number>('maxFps', 30))),    });
   }
 
   /** 掃描一次並把快照送給「看得到的」畫面。上一輪還沒結束就跳過，不疊請求；沒有人看就不掃。 */
@@ -133,8 +131,7 @@ export class MonitorHub implements vscode.Disposable {
       } : base;
       // 輸出文字可能含密碼或金鑰：設定 terminalOutput 關掉就不離開擴充功能主機
       const cfg = vscode.workspace.getConfiguration('claudeMonitor');
-      const out = cfg.get<boolean>('terminalConsole', true) === false ? { ...this.last, recentToolCalls: this.last.recentToolCalls.map(c => ({ ...c, command: undefined, output: undefined })) }
-        : cfg.get<boolean>('terminalOutput', true) ? this.last
+      const out = cfg.get<boolean>('terminalOutput', true) ? this.last
         : { ...this.last, recentToolCalls: this.last.recentToolCalls.map(c => ({ ...c, output: undefined })) };
       for (const t of visible) await t.webview.postMessage({ type: 'snapshot', snapshot: out });
     } catch (err) {
@@ -168,10 +165,6 @@ function html(webview: vscode.Webview, root: vscode.Uri): string {
 <div id="app">
   <div id="notice" class="notice" hidden></div>
   <div id="stage" class="stage"><canvas id="flow"></canvas></div>
-  <details id="console" class="console" open hidden>
-    <summary>中央控制台 <span id="consoleCount"></span></summary>
-    <div id="consoleBody" class="console-body"></div>
-  </details>
   <footer>
     <span class="hint">點工具方塊展開最近 5 筆呼叫；滾輪縮放、拖曳平移、雙擊空白處還原。</span>
     <span class="tools">

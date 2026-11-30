@@ -8,6 +8,7 @@ import { BubbleAnchors, BubbleQueue } from './bubbles';
 import { AiProvider, providerSnapshot } from './providerSnapshot';
 import { isRagWrite, ragActionOf } from './ragTools';
 import { NoTailChips, TailChips, tailChips } from './tailChips';
+import { outputPreview } from './terminalText';
 import {
   AgentDto, LimitHitDto, MonitorSnapshot, SessionDto, ToolCallDto, ToolResult, isActive,
 } from './types';
@@ -28,7 +29,7 @@ export const Layout = {
   MaxRows: 14,
   // 列距 52（方塊 32 + 間距 20）；主 session 與各子代理的方塊群之間再多留 48，免得展開一塊就擠到鄰居
   RowH: 52, PillW: 176, PillH: 32, GroupGap: 48,
-  ExpandedW: 320, ExpandedRows: 5, ExpandedRowH: 18, ExpandedPad: 12,
+  ExpandedW: 360, ExpandedRows: 5, ExpandedRowH: 18, ExpandedPad: 12, OutputLineH: 13,
   ChipX: -650, ChipW: 140, ChipH: 28,
   // 方塊尾巴的小標籤：寬、高、標籤間距、與方塊的距離、「+N」預留寬度
   // TailW 是單張標籤的最大寬度；多張串在一起時，總寬度不超過 TailBudget（每張自動縮窄，最窄 TailMinW）
@@ -45,6 +46,11 @@ export const Layout = {
   /** 同一個方塊上有好幾位機甲時，每往後一位往左退多少像素（乘上自己的大小）。 */
   SquadSpacing: 64,
 };
+/** 展開的工具方塊內容高度：每筆呼叫一列，有輸出的再加上輸出行（終端機樣式）；至少留一列。 */
+export function expandedRowsHeight(recent: readonly ToolCallDto[]): number {
+  if (recent.length === 0) return Layout.ExpandedRowH;
+  return recent.reduce((h, c) => h + Layout.ExpandedRowH + outputPreview(c.output).length * Layout.OutputLineH, 0);
+}
 /** 增援最多幾位（隊長之外）：一隊最多 1 + 4 隻同時出動。 */
 export const MaxEscorts = 4;
 /** 增援做完事之後留幾秒才淡出，與增援相對隊長的大小。 */
@@ -807,7 +813,7 @@ export class FlowModel {
     const ease = Math.min(1, dt * 8);
     for (const p of list) {
       const wT = p.expanded ? Layout.ExpandedW : Layout.PillW;
-      const hT = p.expanded ? Layout.PillH + Layout.ExpandedPad + Math.max(1, p.recent.length) * Layout.ExpandedRowH : Layout.PillH;
+      const hT = p.expanded ? Layout.PillH + Layout.ExpandedPad + expandedRowsHeight(p.recent) : Layout.PillH;
       if (p.justBorn) { p.w = wT; p.h = hT; } // 剛出現：直接就位，不從 0 長出來
       p.w += (wT - p.w) * ease; p.h += (hT - p.h) * ease;
     }

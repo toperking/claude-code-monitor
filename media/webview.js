@@ -163,6 +163,13 @@
     return { chips: shown, more: eligible.length - shown.length };
   }
 
+  // src/core/terminalText.ts
+  var MaxOutputLines = 3;
+  function outputPreview(output) {
+    if (!output) return [];
+    return output.split("\n").filter((l) => l.trim().length > 0).slice(-MaxOutputLines);
+  }
+
   // src/core/model.ts
   var FlowParticle = class {
     constructor(kind, pillKey, color) {
@@ -183,10 +190,11 @@
     PillW: 176,
     PillH: 32,
     GroupGap: 48,
-    ExpandedW: 320,
+    ExpandedW: 360,
     ExpandedRows: 5,
     ExpandedRowH: 18,
     ExpandedPad: 12,
+    OutputLineH: 13,
     ChipX: -650,
     ChipW: 140,
     ChipH: 28,
@@ -211,6 +219,10 @@
     /** 同一個方塊上有好幾位機甲時，每往後一位往左退多少像素（乘上自己的大小）。 */
     SquadSpacing: 64
   };
+  function expandedRowsHeight(recent) {
+    if (recent.length === 0) return Layout.ExpandedRowH;
+    return recent.reduce((h, c) => h + Layout.ExpandedRowH + outputPreview(c.output).length * Layout.OutputLineH, 0);
+  }
   var MaxEscorts = 4;
   var EscortLinger = 1.2;
   var EscortScale = 0.8;
@@ -285,8 +297,8 @@
      * ownerKey：'' ＝主 AI；子代理是它的 key；分流增援是「隊伍#編號」。
      * groupKey：所屬隊伍（''＝主 AI 超級機器人，否則是子代理的怪獸機甲）。escortIndex：0＝隊長，1 以上＝增援。
      */
-    constructor(ownerKey2, baseScale, seed, groupKey = ownerKey2, escortIndex = 0) {
-      this.ownerKey = ownerKey2;
+    constructor(ownerKey, baseScale, seed, groupKey = ownerKey, escortIndex = 0) {
+      this.ownerKey = ownerKey;
       this.baseScale = baseScale;
       this.seed = seed;
       this.groupKey = groupKey;
@@ -931,8 +943,8 @@
       } else if (act === "wave") u.waveSide = r() < 0.5 ? -1 : 1;
     }
     /** 測試用：強制某個擁有者的機器人立刻做某件自由活動。 */
-    forceIdle(ownerKey2, act, seconds) {
-      this.setIdle(this.aliensMap.get(ownerKey2), act, seconds);
+    forceIdle(ownerKey, act, seconds) {
+      this.setIdle(this.aliensMap.get(ownerKey), act, seconds);
     }
     // ── 時間軸（每一幀）─────────────────────────────────────────────────────
     tick(dtRaw, now) {
@@ -945,7 +957,7 @@
       const ease = Math.min(1, dt * 8);
       for (const p of list) {
         const wT = p.expanded ? Layout.ExpandedW : Layout.PillW;
-        const hT = p.expanded ? Layout.PillH + Layout.ExpandedPad + Math.max(1, p.recent.length) * Layout.ExpandedRowH : Layout.PillH;
+        const hT = p.expanded ? Layout.PillH + Layout.ExpandedPad + expandedRowsHeight(p.recent) : Layout.PillH;
         if (p.justBorn) {
           p.w = wT;
           p.h = hT;
@@ -1771,10 +1783,18 @@
       c.globalAlpha *= open;
       this.lineSeg(x + 10, y + Layout.PillH, x + p.w - 10, y + Layout.PillH, rgba(p.color, 0.25), 1);
       const chars = Math.max(8, Math.floor((p.w - 150) / 6.2));
-      p.recent.forEach((cl, i) => {
-        const cy = y + Layout.PillH + Layout.ExpandedPad / 2 + i * Layout.ExpandedRowH + Layout.ExpandedRowH / 2;
-        const mark2 = cl.result === ToolResult.Ok ? "\u2713" : cl.result === ToolResult.Failed ? "\u2715" : "\u2026";
-        this.text(mark2, x + 14, cy, 10.5, cl.result === ToolResult.Ok ? Palette.Ok : cl.result === ToolResult.Failed ? Palette.Fail : Palette.Warn, { mono: true });
+      let rowTop = y + Layout.PillH + Layout.ExpandedPad / 2;
+      p.recent.forEach((cl) => {
+        const cy = rowTop + Layout.ExpandedRowH / 2;
+        const out = outputPreview(cl.output);
+        rowTop += Layout.ExpandedRowH + out.length * Layout.OutputLineH;
+        if (out.length > 0) {
+          const top = cy + Layout.ExpandedRowH / 2 - 2;
+          this.lineSeg(x + 18, top, x + 18, top + out.length * Layout.OutputLineH - 2, rgba(p.color, 0.35), 1);
+          out.forEach((line, j) => this.text(shorten(line, Math.max(8, Math.floor((p.w - 56) / 5.6))), x + 26, top + j * Layout.OutputLineH + Layout.OutputLineH / 2 - 1, 9.5, Palette.Sub, { mono: true }));
+        }
+        const mark = cl.result === ToolResult.Ok ? "\u2713" : cl.result === ToolResult.Failed ? "\u2715" : "\u2026";
+        this.text(mark, x + 14, cy, 10.5, cl.result === ToolResult.Ok ? Palette.Ok : cl.result === ToolResult.Failed ? Palette.Fail : Palette.Warn, { mono: true });
         this.text(hhmmss(cl.time), x + 28, cy, 10.5, Palette.Sub, { mono: true });
         this.text(shorten(rowLabel(cl), chars), x + 92, cy, 10.5, Palette.Text, { mono: true });
         this.text(cl.result === ToolResult.Running ? "\u2026" : num1(cl.durationSeconds) + "s", x + p.w - 12, cy, 10.5, Palette.Sub, { mono: true, align: "right" });
@@ -1797,8 +1817,8 @@
             this.glowRect(x, y, W, H, 6, col, 1, 5 + 5 * pulse);
           }
           this.fillRR(x, y, W, H, 6, rgba("#12161c"), rgba(col, chip.state === "run" ? 0.95 : 0.7), 1.2);
-          const mark2 = chip.state === "run" ? "\u2026" : chip.state === "ok" ? "\u2713" : "\u2715";
-          this.text(mark2, x + 10, p.y, 10.5, col, { mono: true, bold: true, align: "center" });
+          const mark = chip.state === "run" ? "\u2026" : chip.state === "ok" ? "\u2713" : "\u2715";
+          this.text(mark, x + 10, p.y, 10.5, col, { mono: true, bold: true, align: "center" });
           const secText = num1(chip.seconds) + "s";
           const room = W - 20 - 8 - this.measure(secText, 9.5, false, true) - 6;
           this.text(this.fitText(tailLabel(chip.call), room, 10), x + 20, p.y, 10, Palette.Text, { mono: true });
@@ -2328,8 +2348,8 @@
     drawLog(m) {
       const log = m.log.slice(0, 3).reverse();
       log.forEach((c, i) => {
-        const mark2 = c.result === ToolResult.Ok ? "\u2713" : c.result === ToolResult.Failed ? "\u2715" : "\u2026";
-        const line = `${hhmmss(c.time)}  ${mark2}  ${pillInfo(c.tool).name}  ${shorten(c.summary, 70)}`;
+        const mark = c.result === ToolResult.Ok ? "\u2713" : c.result === ToolResult.Failed ? "\u2715" : "\u2026";
+        const line = `${hhmmss(c.time)}  ${mark}  ${pillInfo(c.tool).name}  ${shorten(c.summary, 70)}`;
         this.text(line, 16, this.h - 14 - (log.length - 1 - i) * 16 - 6, 11, Palette.Sub, { alpha: (0.45 + 0.18 * i) * m.sink, mono: true });
       });
     }
@@ -2385,106 +2405,6 @@
     }
   };
 
-  // src/core/terminalSessions.ts
-  var MaxTerminalSessions = 4;
-  var LinesPerSession = 6;
-  var LingerMs = 3e4;
-  var ownerKey = (c) => `${sessionProvider(c)}|${c.sessionId}|${c.agentId}`;
-  function buildTerminalSessions(s, now) {
-    const models2 = new Map(s.sessions.map((x) => [x.sessionId, x.model]));
-    const agentModels = new Map(s.agents.map((a) => [`${a.sessionId}|${a.agentId}`, a.model]));
-    const groups = /* @__PURE__ */ new Map();
-    for (const c of s.recentToolCalls) {
-      const k = ownerKey(c);
-      const g = groups.get(k);
-      if (g) g.push(c);
-      else groups.set(k, [c]);
-    }
-    const out = [];
-    for (const [key, calls] of groups) {
-      calls.sort((a, b) => a.time - b.time);
-      const running = calls.some((c) => c.result === ToolResult.Running);
-      const lastActivity = Math.max(...calls.map((c) => c.time + Math.max(0, c.durationSeconds) * 1e3));
-      if (!running && now - lastActivity > LingerMs) continue;
-      const first = calls[0];
-      const provider = sessionProvider(first);
-      const isAgent = first.agentId.length > 0;
-      const model2 = (isAgent ? agentModels.get(`${first.sessionId}|${first.agentId}`) : models2.get(first.sessionId)) ?? "";
-      const who = isAgent ? `\u5B50\u4EE3\u7406 ${first.agentId.slice(0, 7)}` : "\u4E3B\u4EE3\u7406";
-      out.push({
-        key,
-        provider,
-        agent: isAgent,
-        running,
-        lastActivity,
-        title: `${provider} \xB7 ${who}${model2 ? " \xB7 " + model2 : ""}`,
-        lines: calls.slice(-LinesPerSession).map((c) => ({
-          id: c.toolUseId,
-          time: c.time,
-          tool: c.tool,
-          command: c.command || c.summary,
-          result: c.result,
-          durationSeconds: c.durationSeconds,
-          output: c.output ?? ""
-        }))
-      });
-    }
-    out.sort((a, b) => Number(b.running) - Number(a.running) || b.lastActivity - a.lastActivity);
-    return out.slice(0, MaxTerminalSessions);
-  }
-
-  // src/webview/console.ts
-  var mark = (result) => result === ToolResult.Running ? { cls: "run", text: "\u25CF" } : result === ToolResult.Ok ? { cls: "ok", text: "\u2713" } : result === ToolResult.Failed ? { cls: "fail", text: "\u2717" } : { cls: "stop", text: "\u25A0" };
-  function el(tag, cls, text) {
-    const e = document.createElement(tag);
-    e.className = cls;
-    if (text !== void 0) e.textContent = text;
-    return e;
-  }
-  function card(s) {
-    const root = el("section", "term" + (s.running ? " running" : " idle"));
-    root.dataset.key = s.key;
-    const head = el("header", "term-head");
-    head.append(el("span", "term-dot"), el("span", "term-title", s.title), el("span", "term-state", s.running ? "\u57F7\u884C\u4E2D" : "\u5DF2\u5B8C\u6210"));
-    const body = el("div", "term-body");
-    for (const l of s.lines) {
-      const m = mark(l.result);
-      const row = el("div", "term-line");
-      const dur = l.result === ToolResult.Running ? "" : ` ${l.durationSeconds.toFixed(1)}s`;
-      row.append(el("span", "term-mark " + m.cls, m.text), el("span", "term-tool", l.tool), el("span", "term-dur", dur));
-      const cmd = el("pre", "term-cmd", "$ " + (l.command || "(\u7121\u6307\u4EE4\u6587\u5B57)"));
-      body.append(row, cmd);
-      if (l.output) body.append(el("pre", "term-out", l.output));
-    }
-    root.append(head, body);
-    queueMicrotask(() => {
-      body.scrollTop = body.scrollHeight;
-    });
-    return root;
-  }
-  var TerminalConsole = class {
-    constructor(root, body, count) {
-      this.root = root;
-      this.body = body;
-      this.count = count;
-    }
-    signature = "";
-    enabled = true;
-    update(snapshot, now = Date.now()) {
-      if (!this.enabled) {
-        this.root.hidden = true;
-        return;
-      }
-      const sessions = buildTerminalSessions(snapshot, now);
-      this.root.hidden = sessions.length === 0;
-      const sig = JSON.stringify(sessions);
-      if (sig === this.signature) return;
-      this.signature = sig;
-      this.count.textContent = sessions.length > 0 ? `\uFF08${sessions.filter((s) => s.running).length} \u57F7\u884C\u4E2D / ${sessions.length}\uFF09` : "";
-      this.body.replaceChildren(...sessions.map(card));
-    }
-  };
-
   // src/webview/main.ts
   var vscode = typeof acquireVsCodeApi === "function" ? acquireVsCodeApi() : null;
   var $ = (id) => document.getElementById(id);
@@ -2496,8 +2416,6 @@
   canvas.setAttribute("aria-label", "AI \u5171\u540C\u684C\u5E03\uFF1A\u6A21\u578B\u4F9D\u9996\u6B21\u51FA\u73FE\u9806\u5E8F\u7531\u4E0A\u5F80\u4E0B\u6392\u5217");
   var renderer = new FlowRenderer(canvas);
   renderer.model = model;
-  var consoleRoot = document.getElementById("console");
-  var terminalConsole = consoleRoot ? new TerminalConsole(consoleRoot, $("consoleBody"), $("consoleCount")) : null;
   var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   models.forEach((m) => {
     m.reduceMotion = motion.matches;
@@ -2543,7 +2461,6 @@
           m.freeIdle = msg.freeIdle;
         });
       }
-      if (typeof msg.terminalConsole === "boolean" && terminalConsole) terminalConsole.enabled = msg.terminalConsole;
       if (typeof msg.maxFps === "number") maxFps = Math.min(60, Math.max(10, msg.maxFps));
     }
   });
@@ -2582,7 +2499,6 @@
       if (m.modelKey !== void 0 && m.sessions.length === 0 && !m.animating && !providerSnapshot(s, m.providerLabel, m.modelKey).sessions.length) models.splice(i, 1);
     }
     renderStatus(s);
-    terminalConsole?.update(s);
   }
   window.applySnapshot = applySnapshot;
   window.flowModel = model;

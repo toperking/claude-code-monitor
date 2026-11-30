@@ -2,7 +2,7 @@
   "name": "claude-code-monitor",
   "displayName": "Claude/codex Monitor 本機監控",
   "description": "Claude 與 Codex 動態大腦流程桌布，主／子代理獨立、所有來源共用一組裝甲手腳輸出：唯讀本機逐字稿。",
-  "version": "0.5.20",
+  "version": "0.5.21",
   "publisher": "toperking",
   "license": "MIT",
   "repository": {
@@ -97,15 +97,10 @@
           "default": true,
           "description": "顯示說明泡泡（工具開始、失敗、讀寫 .md 文件、子代理出現等）。"
         },
-        "claudeMonitor.terminalConsole": {
-          "type": "boolean",
-          "default": true,
-          "description": "在流程圖下方顯示「中央控制台」：AI 或子代理一開始執行任務，就自動出現一張唯讀的終端機卡片，即時列出指令、狀態與耗時（不會執行任何東西）。"
-        },
         "claudeMonitor.terminalOutput": {
           "type": "boolean",
           "default": true,
-          "description": "終端機卡片同時顯示工具輸出的最後幾行（像 Bash 的輸出）。輸出可能含密碼或金鑰，螢幕分享或錄影前請關閉。"
+          "description": "點開流程圖上的工具方塊時，在每筆呼叫下方顯示工具輸出的最後幾行（像 Bash 的輸出，唯讀）。輸出可能含密碼或金鑰，螢幕分享或錄影前請關閉。"
         },
         "claudeMonitor.freeIdle": {
           "type": "boolean",

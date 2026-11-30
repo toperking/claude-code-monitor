@@ -20,6 +20,15 @@ export function headLines(raw: string, maxLines = 4, maxChars = 400): string {
   return text;
 }
 
+/** 展開的工具方塊裡，每筆呼叫下方最多顯示幾行輸出。 */
+export const MaxOutputLines = 3;
+
+/** 方塊裡要畫的輸出行：只取最後 MaxOutputLines 行；沒有輸出（或設定關閉）就是空陣列。 */
+export function outputPreview(output: string | undefined): string[] {
+  if (!output) return [];
+  return output.split('\n').filter(l => l.trim().length > 0).slice(-MaxOutputLines);
+}
+
 /** 取 tool_result 的內容文字：可能是字串，也可能是 [{type:'text', text}] 陣列。 */
 export function resultText(content: unknown): string {
   if (typeof content === 'string') return content;
