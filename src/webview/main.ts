@@ -6,6 +6,7 @@ import { flowSceneRows, OutputAnchor, sharedOutputY } from '../core/flowSceneLay
 import { providerSnapshot, sessionProvider, snapshotProviders } from '../core/providerSnapshot';
 import { MonitorSnapshot, isActive } from '../core/types';
 import { FlowRenderer } from './render';
+import { TerminalConsole } from './console';
 
 interface VsCodeApi { postMessage(message: unknown): void }
 declare function acquireVsCodeApi(): VsCodeApi;
@@ -21,6 +22,10 @@ const stage = $('stage');
 canvas.setAttribute('aria-label', 'AI 共同桌布：模型依首次出現順序由上往下排列');
 const renderer = new FlowRenderer(canvas);
 renderer.model = model;
+
+// 測試用的 harness 頁沒有控制台區塊就略過
+const consoleRoot = document.getElementById('console') as HTMLDetailsElement | null;
+const terminalConsole = consoleRoot ? new TerminalConsole(consoleRoot, $('consoleBody'), $('consoleCount')) : null;
 
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 models.forEach(m => { m.reduceMotion = motion.matches; });
@@ -52,11 +57,12 @@ function showBubblesToggle(settingEnabled: boolean): void {
 }
 
 window.addEventListener('message', ev => {
-  const msg = ev.data as { type: string; snapshot?: MonitorSnapshot; bubbles?: boolean; freeIdle?: boolean; maxFps?: number };
+  const msg = ev.data as { type: string; snapshot?: MonitorSnapshot; bubbles?: boolean; freeIdle?: boolean; maxFps?: number; terminalConsole?: boolean };
   if (msg.type === 'snapshot' && msg.snapshot) applySnapshot(msg.snapshot);
   else if (msg.type === 'config') {
     if (typeof msg.bubbles === 'boolean') { model.bubbles.enabled = msg.bubbles; models.forEach(m => { m.bubbles.enabled = msg.bubbles!; }); $<HTMLInputElement>('bubbles').checked = msg.bubbles; showBubblesToggle(msg.bubbles); }
     if (typeof msg.freeIdle === 'boolean') { model.freeIdle = msg.freeIdle; models.forEach(m => { m.freeIdle = msg.freeIdle!; }); }
+    if (typeof msg.terminalConsole === 'boolean' && terminalConsole) terminalConsole.enabled = msg.terminalConsole;
     if (typeof msg.maxFps === 'number') maxFps = Math.min(60, Math.max(10, msg.maxFps));
   }
 });
@@ -99,6 +105,7 @@ export function applySnapshot(s: MonitorSnapshot): void {
         !providerSnapshot(s, m.providerLabel, m.modelKey).sessions.length) models.splice(i, 1);
   }
   renderStatus(s);
+  terminalConsole?.update(s);
 }
 (window as unknown as { applySnapshot: typeof applySnapshot; flowModel: FlowModel }).applySnapshot = applySnapshot;
 (window as unknown as { flowModel: FlowModel; flowRenderer: FlowRenderer }).flowModel = model;

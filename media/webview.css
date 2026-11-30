@@ -39,3 +39,29 @@ footer .tools { flex: none; display: inline-flex; align-items: center; gap: 10px
   footer { justify-content: flex-end; }
   footer .hint { display: none; }
 }
+
+/* 中央控制台：唯讀的終端機卡片，每個執行中的 AI／子代理一張 */
+.console { flex: none; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.console > summary { cursor: pointer; padding: 5px 10px; color: var(--sub); font-size: 12px; user-select: none; }
+.console-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; padding: 0 8px 8px; max-height: 38vh; overflow: auto; }
+.term { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: #0a0d12; overflow: hidden; }
+.term.running { border-color: #1f4a37; }
+.term-head { display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: #121820; font-size: 11.5px; }
+.term-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sub); flex: none; }
+.term.running .term-dot { background: var(--ok); animation: termpulse 1.2s ease-in-out infinite; }
+.term-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.term-state { flex: none; color: var(--sub); }
+.term.running .term-state { color: var(--ok); }
+.term-body { padding: 4px 8px 6px; max-height: 150px; overflow: auto; font-family: "Cascadia Mono", Consolas, monospace; font-size: 11.5px; }
+.term-line { display: flex; gap: 6px; align-items: baseline; margin-top: 3px; color: var(--sub); }
+.term-mark.run { color: var(--warn); }
+.term-mark.ok { color: var(--ok); }
+.term-mark.fail { color: #ff6b6b; }
+.term-mark.stop { color: var(--sub); }
+.term-tool { color: var(--accent); }
+.term-dur { margin-left: auto; }
+.term pre { margin: 0; white-space: pre-wrap; word-break: break-all; }
+.term-cmd { color: var(--text); }
+.term-out { color: var(--sub); padding-left: 10px; border-left: 2px solid var(--line); }
+@keyframes termpulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .term.running .term-dot { animation: none; } }

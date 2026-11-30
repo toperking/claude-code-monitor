@@ -111,6 +111,7 @@ export class MonitorHub implements vscode.Disposable {
     void t.webview.postMessage({
       type: 'config', bubbles: cfg.get<boolean>('bubbles', true), freeIdle: cfg.get<boolean>('freeIdle', true),
       maxFps: Math.min(60, Math.max(10, cfg.get<number>('maxFps', 30))),
+      terminalConsole: cfg.get<boolean>('terminalConsole', true),
     });
   }
 
@@ -130,7 +131,12 @@ export class MonitorHub implements vscode.Disposable {
         sessions: [...base.sessions, ...this.codex.snapshotSessions(base.at)].sort((a, b) => b.lastActivity - a.lastActivity),
         recentToolCalls: [...base.recentToolCalls, ...this.codex.snapshotCalls()].sort((a, b) => b.time - a.time).slice(0, 500),
       } : base;
-      for (const t of visible) await t.webview.postMessage({ type: 'snapshot', snapshot: this.last });
+      // 輸出文字可能含密碼或金鑰：設定 terminalOutput 沒開就不離開擴充功能主機
+      const cfg = vscode.workspace.getConfiguration('claudeMonitor');
+      const out = cfg.get<boolean>('terminalConsole', true) === false ? { ...this.last, recentToolCalls: this.last.recentToolCalls.map(c => ({ ...c, command: undefined, output: undefined })) }
+        : cfg.get<boolean>('terminalOutput', false) ? this.last
+        : { ...this.last, recentToolCalls: this.last.recentToolCalls.map(c => ({ ...c, output: undefined })) };
+      for (const t of visible) await t.webview.postMessage({ type: 'snapshot', snapshot: out });
     } catch (err) {
       console.error('[claude-monitor] 掃描失敗', err);
     } finally {
@@ -162,6 +168,10 @@ function html(webview: vscode.Webview, root: vscode.Uri): string {
 <div id="app">
   <div id="notice" class="notice" hidden></div>
   <div id="stage" class="stage"><canvas id="flow"></canvas></div>
+  <details id="console" class="console" open hidden>
+    <summary>中央控制台 <span id="consoleCount"></span></summary>
+    <div id="consoleBody" class="console-body"></div>
+  </details>
   <footer>
     <span class="hint">點工具方塊展開最近 5 筆呼叫；滾輪縮放、拖曳平移、雙擊空白處還原。</span>
     <span class="tools">

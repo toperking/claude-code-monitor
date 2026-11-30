@@ -33,6 +33,10 @@ export interface ToolCallDto {
   durationSeconds: number;
   /** 空字串＝主 session 自己的呼叫；否則是子代理 ID。 */
   agentId: string;
+  /** 完整指令（多行的前幾行），給中央控制台的終端機卡片用；沒有就退回 summary。 */
+  command?: string;
+  /** 工具輸出的最後幾行。只有設定 claudeMonitor.terminalOutput 開啟時，擴充功能才會把它送進畫面。 */
+  output?: string;
 }
 
 export interface AgentDto {

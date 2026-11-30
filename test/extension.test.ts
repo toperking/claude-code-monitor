@@ -255,6 +255,31 @@ describe('擴充功能主機', () => {
     expect(props['claudeMonitor.ragClaudeCommand'].default).toBe('claude');
   });
 
+  it('終端機輸出可能含機密：預設不送進畫面，開了 terminalOutput 才送；關掉 terminalConsole 連指令都不送', async () => {
+    const done = { sessionId: SID, timestamp: new Date(Date.now() - 1000).toISOString(),
+      message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'secret-token-123' }] } };
+    writeTranscript(home, [toolLine(), done]);
+    const lastCall = (): { command?: string; output?: string } =>
+      (posted('snapshot').at(-1)!.snapshot as { recentToolCalls: Array<{ command?: string; output?: string }> }).recentToolCalls[0];
+    activate(ctx() as never);
+    h.commands.get('claudeMonitor.open')!();
+    h.panels[0].receive({ type: 'ready' });
+    await flush();
+    expect(lastCall()).toMatchObject({ command: 'ls' });
+    expect(lastCall().output).toBeUndefined();
+
+    h.config.terminalOutput = true;
+    for (const l of h.configListeners) l({ affectsConfiguration: s => s === 'claudeMonitor' });
+    await flush();
+    expect(lastCall().output).toBe('secret-token-123');
+
+    h.config.terminalConsole = false;
+    for (const l of h.configListeners) l({ affectsConfiguration: s => s === 'claudeMonitor' });
+    await flush();
+    expect(lastCall().command).toBeUndefined();
+    expect(lastCall().output).toBeUndefined();
+  });
+
   it('畫面回報 ready 後：先送設定，再送掃描到的快照（只讀本機逐字稿）', async () => {
     writeTranscript(home, [toolLine()]);
     activate(ctx() as never);

@@ -48,6 +48,18 @@ describe('工具呼叫配對', () => {
     expect(s.snapshotCalls()[0]).toMatchObject({ result: ToolResult.Ok, durationSeconds: 2.5 });
   });
 
+  it('保留多行指令的前幾行與輸出的最後幾行（給中央控制台的終端機卡片）', async () => {
+    const now = Date.now();
+    const f = projectFile();
+    fs.writeFileSync(f, assistant(now - 5000, [toolUse('t1', 'Bash', { command: 'echo a\necho b' }), toolUse('t2', 'Read', { file_path: 'x.md' })]));
+    const s = await scan();
+    expect(s.snapshotCalls().find(c => c.toolUseId === 't1')).toMatchObject({ command: 'echo a\necho b', output: '' });
+    expect(s.snapshotCalls().find(c => c.toolUseId === 't2')!.command).toBe('');
+    fs.appendFileSync(f, user(now - 2000, [{ type: 'tool_result', tool_use_id: 't1', content: [{ type: 'text', text: 'l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8' }] }]));
+    await s.refresh();
+    expect(s.snapshotCalls().find(c => c.toolUseId === 't1')!.output).toBe('l3\nl4\nl5\nl6\nl7\nl8');
+  });
+
   it('is_error 的結果是失敗', async () => {
     const now = Date.now();
     fs.writeFileSync(projectFile(), assistant(now - 3000, [toolUse('t1', 'Read', { file_path: 'x' })]) + user(now - 1000, [toolResult('t1', true)]));

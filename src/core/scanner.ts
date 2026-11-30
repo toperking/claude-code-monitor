@@ -8,6 +8,7 @@ import {
   AgentDto, LimitHitDto, MonitorSnapshot, SessionDto, SessionStatus, ToolCallDto, ToolResult, UsageWindowDto, ModelShareDto,
 } from './types';
 import { isRagWrite, ragActionOf } from './ragTools';
+import { headLines, resultText, tailLines } from './terminalText';
 
 const MaxRecentCalls = 500;
 const InitialWindowMs = 7 * 24 * 3600 * 1000;
@@ -38,6 +39,7 @@ class SessionState {
 interface CallRec {
   id: string; tool: string; summary: string; time: number;
   result: string; duration: number; session: SessionState | null;
+  command: string; output: string;
 }
 
 const sk = (session: string, agent: string): string => session + '\u0000' + agent;
@@ -202,7 +204,7 @@ export class TranscriptScanner {
       this.seenCalls.add(id);
       const rec: CallRec = {
         id, time, session: st, summary: summarize(block), tool: typeof block.name === 'string' ? block.name : '?',
-        result: ToolResult.Running, duration: 0,
+        result: ToolResult.Running, duration: 0, command: commandOf(block), output: '',
       };
       this.unresolved.set(id, rec);
       this.recent.push(rec);
@@ -215,6 +217,7 @@ export class TranscriptScanner {
       this.unresolved.delete(rid);
       call.result = block.is_error === true ? ToolResult.Failed : ToolResult.Ok;
       call.duration = Math.round((time - call.time) / 100) / 10;
+      call.output = tailLines(resultText(block.content));
       if (call.session) call.session.pending = Math.max(0, call.session.pending - 1);
     }
   }
@@ -294,6 +297,7 @@ export class TranscriptScanner {
     return this.recent.map(c => ({
       toolUseId: c.id, sessionId: c.session?.id ?? '', time: c.time, tool: c.tool, summary: c.summary,
       result: c.result, durationSeconds: c.duration, agentId: c.session?.agentId ?? '',
+      command: c.command, output: c.output,
     }));
   }
 }
@@ -316,6 +320,12 @@ function summarize(toolUse: Json): string {
   const tool = typeof toolUse.name === 'string' ? toolUse.name : '';
   const flag = isRagWrite(ragActionOf(tool)) && typeof input.dry_run === 'boolean' ? `dry_run=${input.dry_run} ` : '';
   return flag + summarizeCore(input);
+}
+
+/** 終端機卡片用的指令文字：Bash 取 command 的前幾行；其他工具留空，畫面退回一行摘要。 */
+function commandOf(toolUse: Json): string {
+  const input = toolUse.input;
+  return isObj(input) && typeof input.command === 'string' ? headLines(input.command) : '';
 }
 
 function summarizeCore(input: Json): string {

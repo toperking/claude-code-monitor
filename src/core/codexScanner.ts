@@ -2,6 +2,7 @@
 // Read complete lines only; never modify transcripts or execute their contents.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { headLines, tailLines } from './terminalText';
 import { SessionDto, SessionStatus, ToolCallDto, ToolResult } from './types';
 
 type Json = Record<string, unknown>;
@@ -91,12 +92,13 @@ export class CodexScanner {
       if (s.calls.has(key)) return;
       const input = text(p.arguments) || text(p.input);
       s.calls.set(key, { toolUseId: key, sessionId: id, agentId: '', provider: 'Codex', time,
-        tool: text(p.name) || 'Codex tool', summary: summary(input), result: ToolResult.Running, durationSeconds: 0 });
+        tool: text(p.name) || 'Codex tool', summary: summary(input), result: ToolResult.Running, durationSeconds: 0, command: headLines(commandText(input)) });
     } else if (p.type === 'function_call_output' || p.type === 'custom_tool_call_output') {
       const c = s.calls.get(key);
       if (!c || c.result !== ToolResult.Running) return;
       c.result = failed(p.output) ? ToolResult.Failed : ToolResult.Ok;
       c.durationSeconds = Math.max(0, (time - c.time) / 1000);
+      c.output = tailLines(outputText(p.output));
     } else return;
     s.last = Math.max(s.last, time);
   }
@@ -129,6 +131,21 @@ function* walk(dir: string): Generator<string> {
 }
 function fileId(file: string): string {
   return path.basename(file).match(/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl$/i)?.[1] ?? path.basename(file, '.jsonl');
+}
+function commandText(raw: string): string {
+  try {
+    const p: unknown = JSON.parse(raw);
+    if (obj(p)) for (const k of ['cmd', 'command']) if (typeof p[k] === 'string') return p[k] as string;
+  } catch { /* custom tool input is plain text */ }
+  return '';
+}
+function outputText(output: unknown): string {
+  if (typeof output !== 'string') return '';
+  try {
+    const p: unknown = JSON.parse(output);
+    if (obj(p) && typeof p.output === 'string') return p.output;
+  } catch { /* plain text output */ }
+  return output;
 }
 function summary(raw: string): string {
   try {

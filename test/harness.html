@@ -11,6 +11,7 @@
 <div id="app">
   <div id="notice" class="notice" hidden></div>
   <div id="stage" class="stage"><canvas id="flow"></canvas></div>
+  <details id="console" class="console" open hidden><summary>中央控制台 <span id="consoleCount"></span></summary><div id="consoleBody" class="console-body"></div></details>
   <footer>
     <span class="hint">測試頁：假資料。點工具方塊展開；滾輪縮放；拖曳平移；雙擊還原。</span>
     <label id="bubblesToggle"><input type="checkbox" id="bubbles" checked> 說明泡泡</label>
@@ -31,7 +32,7 @@
   const calls = [];
   const agents = [];
   let sessionStatus = '回應中', lastActivity = t0;
-  const call = (id, tool, summary, result, agentId = '') => ({ toolUseId: id, sessionId: SID, time: Date.now(), tool, summary, result, durationSeconds: 0, agentId });
+  const call = (id, tool, summary, result, agentId = '') => ({ toolUseId: id, sessionId: SID, time: Date.now(), tool, summary, result, durationSeconds: 0, agentId, command: summary.startsWith('dotnet') ? 'dotnet build\n  --configuration Release' : undefined, output: result === '成功' && summary.startsWith('dotnet') ? 'Build succeeded.\n    0 Warning(s)\n    0 Error(s)' : undefined });
   const script = [
     [2, () => calls.unshift(call('t1', 'Bash', 'dotnet build', '執行中'))],
     [5, () => { const c = calls.find(x => x.toolUseId === 't1'); c.result = '成功'; c.durationSeconds = 3.1; }],
