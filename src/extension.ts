@@ -131,10 +131,10 @@ export class MonitorHub implements vscode.Disposable {
         sessions: [...base.sessions, ...this.codex.snapshotSessions(base.at)].sort((a, b) => b.lastActivity - a.lastActivity),
         recentToolCalls: [...base.recentToolCalls, ...this.codex.snapshotCalls()].sort((a, b) => b.time - a.time).slice(0, 500),
       } : base;
-      // 輸出文字可能含密碼或金鑰：設定 terminalOutput 沒開就不離開擴充功能主機
+      // 輸出文字可能含密碼或金鑰：設定 terminalOutput 關掉就不離開擴充功能主機
       const cfg = vscode.workspace.getConfiguration('claudeMonitor');
       const out = cfg.get<boolean>('terminalConsole', true) === false ? { ...this.last, recentToolCalls: this.last.recentToolCalls.map(c => ({ ...c, command: undefined, output: undefined })) }
-        : cfg.get<boolean>('terminalOutput', false) ? this.last
+        : cfg.get<boolean>('terminalOutput', true) ? this.last
         : { ...this.last, recentToolCalls: this.last.recentToolCalls.map(c => ({ ...c, output: undefined })) };
       for (const t of visible) await t.webview.postMessage({ type: 'snapshot', snapshot: out });
     } catch (err) {

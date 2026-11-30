@@ -255,7 +255,7 @@ describe('擴充功能主機', () => {
     expect(props['claudeMonitor.ragClaudeCommand'].default).toBe('claude');
   });
 
-  it('終端機輸出可能含機密：預設不送進畫面，開了 terminalOutput 才送；關掉 terminalConsole 連指令都不送', async () => {
+  it('終端機輸出可能含機密：terminalOutput 預設開、關掉就不送進畫面；關掉 terminalConsole 連指令都不送', async () => {
     const done = { sessionId: SID, timestamp: new Date(Date.now() - 1000).toISOString(),
       message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'secret-token-123' }] } };
     writeTranscript(home, [toolLine(), done]);
@@ -265,13 +265,15 @@ describe('擴充功能主機', () => {
     h.commands.get('claudeMonitor.open')!();
     h.panels[0].receive({ type: 'ready' });
     await flush();
+    expect(lastCall()).toMatchObject({ command: 'ls', output: 'secret-token-123' }); // 預設開
+
+    h.config.terminalOutput = false;
+    for (const l of h.configListeners) l({ affectsConfiguration: s => s === 'claudeMonitor' });
+    await flush();
     expect(lastCall()).toMatchObject({ command: 'ls' });
     expect(lastCall().output).toBeUndefined();
 
     h.config.terminalOutput = true;
-    for (const l of h.configListeners) l({ affectsConfiguration: s => s === 'claudeMonitor' });
-    await flush();
-    expect(lastCall().output).toBe('secret-token-123');
 
     h.config.terminalConsole = false;
     for (const l of h.configListeners) l({ affectsConfiguration: s => s === 'claudeMonitor' });

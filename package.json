@@ -2,7 +2,7 @@
   "name": "claude-code-monitor",
   "displayName": "Claude/codex Monitor 本機監控",
   "description": "Claude 與 Codex 動態大腦流程桌布，主／子代理獨立、所有來源共用一組裝甲手腳輸出：唯讀本機逐字稿。",
-  "version": "0.5.19",
+  "version": "0.5.20",
   "publisher": "toperking",
   "license": "MIT",
   "repository": {
@@ -104,8 +104,8 @@
         },
         "claudeMonitor.terminalOutput": {
           "type": "boolean",
-          "default": false,
-          "description": "終端機卡片同時顯示工具輸出的最後幾行。輸出可能含密碼或金鑰，螢幕分享時請保持關閉。"
+          "default": true,
+          "description": "終端機卡片同時顯示工具輸出的最後幾行（像 Bash 的輸出）。輸出可能含密碼或金鑰，螢幕分享或錄影前請關閉。"
         },
         "claudeMonitor.freeIdle": {
           "type": "boolean",
