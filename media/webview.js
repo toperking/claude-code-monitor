@@ -195,6 +195,9 @@
     ExpandedRowH: 18,
     ExpandedPad: 12,
     OutputLineH: 13,
+    DrawerW: 300,
+    DrawerPadY: 8,
+    DrawerLingerMs: 8e3,
     ChipX: -650,
     ChipW: 140,
     ChipH: 28,
@@ -219,6 +222,18 @@
     /** 同一個方塊上有好幾位機甲時，每往後一位往左退多少像素（乘上自己的大小）。 */
     SquadSpacing: 64
   };
+  function drawerContent(recent, now) {
+    const c = recent[0];
+    if (!c) return null;
+    if (c.result === ToolResult.Running) {
+      const first = (c.command || c.summary).split("\n")[0];
+      return first ? { lines: ["$ " + first], running: true, result: c.result } : null;
+    }
+    if (now - (c.time + Math.max(0, c.durationSeconds) * 1e3) > Layout.DrawerLingerMs) return null;
+    const lines = outputPreview(c.output);
+    return lines.length > 0 ? { lines, running: false, result: c.result } : null;
+  }
+  var drawerHeight = (lines) => lines > 0 ? lines * Layout.OutputLineH + Layout.DrawerPadY : 0;
   function expandedRowsHeight(recent) {
     if (recent.length === 0) return Layout.ExpandedRowH;
     return recent.reduce((h, c) => h + Layout.ExpandedRowH + outputPreview(c.output).length * Layout.OutputLineH, 0);
@@ -272,6 +287,9 @@
     /** 最近幾筆呼叫，最新的在最前面。 */
     recent = [];
     expanded = false;
+    /** 下方突出面板：目前高度（緩動）與最後一次要畫的內容（淡出時仍要有字可畫）。 */
+    drawerH = 0;
+    drawer = null;
     justBorn = true;
     /** 左緣固定：展開時只往右長，才不會壓向左邊的子代理節點與連線。 */
     get left() {
@@ -964,12 +982,21 @@
         }
         p.w += (wT - p.w) * ease;
         p.h += (hT - p.h) * ease;
+        const live = p.expanded ? null : drawerContent(p.recent, now);
+        if (live) p.drawer = live;
+        const dT = live ? drawerHeight(live.lines.length) : 0;
+        if (p.justBorn) p.drawerH = dT;
+        p.drawerH += (dT - p.drawerH) * ease;
+        if (!live && p.drawerH < 0.5) {
+          p.drawerH = 0;
+          p.drawer = null;
+        }
       }
       const groups = [];
       const mainPills = list.filter((p) => p.agent === null);
       if (mainPills.length > 0) groups.push({ agent: null, pills: mainPills });
       for (const a of this.agents) groups.push({ agent: a, pills: list.filter((p) => p.agent === a) });
-      const sumH = (pills) => pills.reduce((s, p) => s + p.h, 0);
+      const sumH = (pills) => pills.reduce((s, p) => s + p.h + p.drawerH, 0);
       const heightOf = (g) => Math.max(g.agent === null ? 0 : 72, sumH(g.pills) + Math.max(0, g.pills.length - 1) * gap);
       const total = groups.reduce((s, g) => s + heightOf(g), 0) + Math.max(0, groups.length - 1) * Layout.GroupGap;
       this.columnHeight = total;
@@ -986,7 +1013,7 @@
           p.targetY = rowTop + Layout.PillH / 2;
           if (p.justBorn) p.y = p.targetY;
           p.y += (p.targetY - p.y) * Math.min(1, dt * 6);
-          rowTop += p.h + gap;
+          rowTop += p.h + p.drawerH + gap;
           if (p.flash > 0) p.flash = Math.max(0, p.flash - dt * FlashDecay);
           p.runLevel += ((p.running > 0 ? 1 : 0) - p.runLevel) * Math.min(1, dt * 2);
           p.runSeconds = p.running > 0 ? p.runSeconds + dt : 0;
@@ -1757,6 +1784,7 @@
           this.text(runLabel ? `\u2026${p.running}` : "\xD7" + p.count, x + p.w - 28, y + Layout.PillH / 2, 10, runLabel ? Palette.Warn : Palette.Sub, { mono: true, align: "right" });
           this.text(p.expanded ? "\u25BE" : "\u25B8", x + p.w - 14, y + Layout.PillH / 2, 10, hover ? Palette.Text : Palette.Dim, { mono: true, align: "center" });
           this.drawRows(p, x, y, corner);
+          this.drawDrawer(p, x, y + p.h);
           this.drawTail(m, p);
           this.circle(x, p.y, 3, rgba(p.color));
           this.circle(x + p.w, p.y, 3, rgba(p.color));
@@ -1771,6 +1799,29 @@
           this.text(formatModel(a.info.model), Layout.AgentX, a.y + 45, 10, "#c6f7ff", { bold: true, mono: true, align: "center" });
         });
       }
+    }
+    // 方塊下方突出的即時輸出面板（終端機樣式）：執行中顯示指令與閃動游標，結束後顯示輸出最後幾行，過一陣子淡出
+    drawDrawer(p, x, top) {
+      const d = p.drawer;
+      if (!d || p.drawerH < 1) return;
+      const full = drawerHeight(d.lines.length);
+      const show = Math.min(1, p.drawerH / full);
+      const accent = d.running ? Palette.Warn : d.result === ToolResult.Ok ? Palette.Ok : d.result === ToolResult.Failed ? Palette.Fail : Palette.Sub;
+      const w = Math.max(p.w, Layout.DrawerW), h = Math.max(4, p.drawerH - 6);
+      const c = this.ctx;
+      c.save();
+      c.globalAlpha *= show;
+      this.lineSeg(x + 18, top, x + 18, top + 4, rgba(p.color, 0.6), 1.2);
+      this.fillRR(x, top + 4, w, h, 8, rgba("#0a0d12", 0.94), rgba(accent, 0.55), 1.2);
+      this.rr(x, top + 4, w, h, 8);
+      c.clip();
+      const chars = Math.max(10, Math.floor((w - 28) / 5.6));
+      d.lines.forEach((line, i) => {
+        const cy = top + 4 + Layout.DrawerPadY / 2 + i * Layout.OutputLineH + Layout.OutputLineH / 2 + 1;
+        this.text(shorten(line, chars), x + 10, cy, 9.5, d.running ? Palette.Text : Palette.Sub, { mono: true });
+        if (d.running && i === d.lines.length - 1 && Math.floor(this.ms / 450) % 2 === 0) this.text("\u258C", x + w - 12, cy, 9.5, accent, { mono: true, align: "right" });
+      });
+      c.restore();
     }
     // 展開時：標題列下方列出最近幾筆「真實」呼叫（✓／✕／… 時間 內容 耗時）
     drawRows(p, x, y, corner) {

@@ -108,6 +108,7 @@ npm run package       # 型別檢查 + 建置 + 打包成 .vsix
 
 結構：`src/core/`（掃描器、模型、泡泡；與畫面無關）、`src/webview/`（Canvas 繪製與頁面）、`src/extension.ts`（面板與定時掃描）。
 
+0.5.22：工具方塊下方自動長出「突出的即時輸出面板」（執行中顯示指令與游標，結束後顯示輸出最後 3 行，約 8 秒後淡出），並把下方方塊推開。僅 VS Code 版。
 0.5.21：Bash 等工具的輸出文字改顯示在流程圖的工具方塊裡（點開方塊，每筆呼叫下方縮排顯示最後 3 行）；移除下方獨立的「中央控制台」與 terminalConsole 設定。僅 VS Code 版。
 0.5.20：中央控制台的終端機卡片預設就顯示工具輸出的最後幾行（像 Bash 的輸出）；設定 claudeMonitor.terminalOutput 改成 false 可關閉。僅 VS Code 版。
 0.5.19：流程圖下方新增「中央控制台」：AI 或子代理一開始執行任務，就自動出現一張唯讀的終端機卡片，即時列出指令、狀態、耗時（輸出文字預設不顯示，設定 claudeMonitor.terminalOutput 才開）。僅 VS Code 版。

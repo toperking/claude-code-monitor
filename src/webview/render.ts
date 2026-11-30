@@ -8,7 +8,7 @@ import { FlowSceneRow, flowSceneRows, outputShiftFor, sharedOutputY } from '../c
 import { BrainOutline, BrainFolds, BrainJunctions } from './brainGlyph';
 import { ArmorPaths } from './armorGlyph';
 import {
-  FlowAlien, FlowModel, FlowPill, Layout, Palette, Pt, cubic, formatModel, hhmmss, num1, pillInfo,
+  FlowAlien, FlowModel, FlowPill, Layout, drawerHeight, Palette, Pt, cubic, formatModel, hhmmss, num1, pillInfo,
   routeIn, routeOut, routeRejected, route, tailChipWidth, tailWeight, AlienReachUnits,
 } from '../core/model';
 import { outputPreview } from '../core/terminalText';
@@ -458,6 +458,7 @@ export class FlowRenderer {
         this.text(runLabel ? `…${p.running}` : '×' + p.count, x + p.w - 28, y + Layout.PillH / 2, 10, runLabel ? Palette.Warn : Palette.Sub, { mono: true, align: 'right' });
         this.text(p.expanded ? '▾' : '▸', x + p.w - 14, y + Layout.PillH / 2, 10, hover ? Palette.Text : Palette.Dim, { mono: true, align: 'center' });
         this.drawRows(p, x, y, corner);
+        this.drawDrawer(p, x, y + p.h);
         this.drawTail(m, p);
         // 兩端連接點
         this.circle(x, p.y, 3, rgba(p.color));
@@ -474,6 +475,29 @@ export class FlowRenderer {
         this.text(formatModel(a.info.model), Layout.AgentX, a.y + 45, 10, '#c6f7ff', { bold: true, mono: true, align: 'center' });
       });
     }
+  }
+
+  // 方塊下方突出的即時輸出面板（終端機樣式）：執行中顯示指令與閃動游標，結束後顯示輸出最後幾行，過一陣子淡出
+  private drawDrawer(p: FlowPill, x: number, top: number): void {
+    const d = p.drawer;
+    if (!d || p.drawerH < 1) return;
+    const full = drawerHeight(d.lines.length);
+    const show = Math.min(1, p.drawerH / full);
+    const accent = d.running ? Palette.Warn : d.result === ToolResult.Ok ? Palette.Ok : d.result === ToolResult.Failed ? Palette.Fail : Palette.Sub;
+    const w = Math.max(p.w, Layout.DrawerW), h = Math.max(4, p.drawerH - 6);
+    const c = this.ctx;
+    c.save();
+    c.globalAlpha *= show;
+    this.lineSeg(x + 18, top, x + 18, top + 4, rgba(p.color, 0.6), 1.2); // 接在方塊底邊的小連接線
+    this.fillRR(x, top + 4, w, h, 8, rgba('#0a0d12', 0.94), rgba(accent, 0.55), 1.2);
+    this.rr(x, top + 4, w, h, 8); c.clip();
+    const chars = Math.max(10, Math.floor((w - 28) / 5.6));
+    d.lines.forEach((line, i) => {
+      const cy = top + 4 + Layout.DrawerPadY / 2 + i * Layout.OutputLineH + Layout.OutputLineH / 2 + 1;
+      this.text(shorten(line, chars), x + 10, cy, 9.5, d.running ? Palette.Text : Palette.Sub, { mono: true });
+      if (d.running && i === d.lines.length - 1 && Math.floor(this.ms / 450) % 2 === 0) this.text('▌', x + w - 12, cy, 9.5, accent, { mono: true, align: 'right' });
+    });
+    c.restore();
   }
 
   // 展開時：標題列下方列出最近幾筆「真實」呼叫（✓／✕／… 時間 內容 耗時）

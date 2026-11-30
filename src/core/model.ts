@@ -29,7 +29,7 @@ export const Layout = {
   MaxRows: 14,
   // 列距 52（方塊 32 + 間距 20）；主 session 與各子代理的方塊群之間再多留 48，免得展開一塊就擠到鄰居
   RowH: 52, PillW: 176, PillH: 32, GroupGap: 48,
-  ExpandedW: 360, ExpandedRows: 5, ExpandedRowH: 18, ExpandedPad: 12, OutputLineH: 13,
+  ExpandedW: 360, ExpandedRows: 5, ExpandedRowH: 18, ExpandedPad: 12, OutputLineH: 13, DrawerW: 300, DrawerPadY: 8, DrawerLingerMs: 8000,
   ChipX: -650, ChipW: 140, ChipH: 28,
   // 方塊尾巴的小標籤：寬、高、標籤間距、與方塊的距離、「+N」預留寬度
   // TailW 是單張標籤的最大寬度；多張串在一起時，總寬度不超過 TailBudget（每張自動縮窄，最窄 TailMinW）
@@ -46,6 +46,21 @@ export const Layout = {
   /** 同一個方塊上有好幾位機甲時，每往後一位往左退多少像素（乘上自己的大小）。 */
   SquadSpacing: 64,
 };
+/** 方塊下方突出的即時輸出面板內容：最新一筆呼叫執行中（顯示指令與閃動游標），或剛結束不久且有輸出。 */
+export interface DrawerContent { lines: string[]; running: boolean; result: string }
+export function drawerContent(recent: readonly ToolCallDto[], now: number): DrawerContent | null {
+  const c = recent[0];
+  if (!c) return null;
+  if (c.result === ToolResult.Running) {
+    const first = (c.command || c.summary).split('\n')[0];
+    return first ? { lines: ['$ ' + first], running: true, result: c.result } : null;
+  }
+  if (now - (c.time + Math.max(0, c.durationSeconds) * 1000) > Layout.DrawerLingerMs) return null;
+  const lines = outputPreview(c.output);
+  return lines.length > 0 ? { lines, running: false, result: c.result } : null;
+}
+export const drawerHeight = (lines: number): number => (lines > 0 ? lines * Layout.OutputLineH + Layout.DrawerPadY : 0);
+
 /** 展開的工具方塊內容高度：每筆呼叫一列，有輸出的再加上輸出行（終端機樣式）；至少留一列。 */
 export function expandedRowsHeight(recent: readonly ToolCallDto[]): number {
   if (recent.length === 0) return Layout.ExpandedRowH;
@@ -96,6 +111,9 @@ export class FlowPill {
   /** 最近幾筆呼叫，最新的在最前面。 */
   recent: ToolCallDto[] = [];
   expanded = false;
+  /** 下方突出面板：目前高度（緩動）與最後一次要畫的內容（淡出時仍要有字可畫）。 */
+  drawerH = 0;
+  drawer: DrawerContent | null = null;
   justBorn = true;
   constructor(
     readonly key: string,
@@ -816,12 +834,19 @@ export class FlowModel {
       const hT = p.expanded ? Layout.PillH + Layout.ExpandedPad + expandedRowsHeight(p.recent) : Layout.PillH;
       if (p.justBorn) { p.w = wT; p.h = hT; } // 剛出現：直接就位，不從 0 長出來
       p.w += (wT - p.w) * ease; p.h += (hT - p.h) * ease;
+      // 下方突出的即時輸出：展開時輸出已在方塊裡，不重複；其餘由最新一筆呼叫決定，高度緩動所以下方方塊是「推開」不是跳開
+      const live = p.expanded ? null : drawerContent(p.recent, now);
+      if (live) p.drawer = live;
+      const dT = live ? drawerHeight(live.lines.length) : 0;
+      if (p.justBorn) p.drawerH = dT;
+      p.drawerH += (dT - p.drawerH) * ease;
+      if (!live && p.drawerH < 0.5) { p.drawerH = 0; p.drawer = null; }
     }
     const groups: { agent: FlowAgent | null; pills: FlowPill[] }[] = [];
     const mainPills = list.filter(p => p.agent === null);
     if (mainPills.length > 0) groups.push({ agent: null, pills: mainPills });
     for (const a of this.agents) groups.push({ agent: a, pills: list.filter(p => p.agent === a) });
-    const sumH = (pills: FlowPill[]): number => pills.reduce((s, p) => s + p.h, 0);
+    const sumH = (pills: FlowPill[]): number => pills.reduce((s, p) => s + p.h + p.drawerH, 0);
     const heightOf = (g: { agent: FlowAgent | null; pills: FlowPill[] }): number =>
       Math.max(g.agent === null ? 0 : 72, sumH(g.pills) + Math.max(0, g.pills.length - 1) * gap);
     const total = groups.reduce((s, g) => s + heightOf(g), 0) + Math.max(0, groups.length - 1) * Layout.GroupGap;
@@ -839,7 +864,7 @@ export class FlowModel {
         p.targetY = rowTop + Layout.PillH / 2;
         if (p.justBorn) p.y = p.targetY;
         p.y += (p.targetY - p.y) * Math.min(1, dt * 6);
-        rowTop += p.h + gap;
+        rowTop += p.h + p.drawerH + gap;
         if (p.flash > 0) p.flash = Math.max(0, p.flash - dt * FlashDecay);
         // 「執行中」的亮度用緩動（慢升慢降），不要直接開關：AI 連續執行很多很快的工具時，布林值會讓發光一開一關
         p.runLevel += ((p.running > 0 ? 1 : 0) - p.runLevel) * Math.min(1, dt * 2);
