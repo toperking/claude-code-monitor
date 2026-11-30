@@ -113,7 +113,7 @@ export class FlowPill {
   /** 最近幾筆呼叫，最新的在最前面。 */
   recent: ToolCallDto[] = [];
   expanded = false;
-  /** 下方突出面板：目前高度（緩動）與最後一次要畫的內容（淡出時仍要有字可畫）。 */
+  /** 方塊裡的輸出區：目前高度（緩動）與最後一次要畫的內容（淡出時仍要有字可畫）。 */
   drawerH = 0;
   drawer: DrawerContent | null = null;
   justBorn = true;
@@ -372,7 +372,7 @@ export class FlowModel {
 
   /** 某個方塊尾巴要顯示的小標籤。展開時下方已列出呼叫，就不再重複顯示。 */
   tailOf(p: FlowPill): TailChips {
-    return p.expanded ? NoTailChips : tailChips(p.recent, this.nowMs);
+    return p.expanded || p.drawer ? NoTailChips : tailChips(p.recent, this.nowMs); // 輸出區出現時方塊變寬，尾巴小標籤先收起來
   }
 
   /**
@@ -832,23 +832,22 @@ export class FlowModel {
     const gap = Layout.RowH - Layout.PillH;
     const ease = Math.min(1, dt * 8);
     for (const p of list) {
-      const wT = p.expanded ? Layout.ExpandedW : Layout.PillW;
-      const hT = p.expanded ? Layout.PillH + Layout.ExpandedPad + expandedRowsHeight(p.recent) : Layout.PillH;
-      if (p.justBorn) { p.w = wT; p.h = hT; } // 剛出現：直接就位，不從 0 長出來
-      p.w += (wT - p.w) * ease; p.h += (hT - p.h) * ease;
-      // 下方突出的即時輸出：展開時輸出已在方塊裡，不重複；其餘由最新一筆呼叫決定，高度緩動所以下方方塊是「推開」不是跳開
+      // 即時輸出就寫在方塊「裡面」：最新一筆呼叫執行中或剛結束時，方塊自己變寬、往下長高來放終端機文字；
+      // 展開時輸出已經在每筆呼叫下方，不重複。高度緩動，所以下方的方塊是被「推開」不是跳開。
       const live = p.expanded ? null : drawerContent(p.recent, now);
       if (live) p.drawer = live;
-      const dT = live ? drawerHeight(live.lines.length) : 0;
-      if (p.justBorn) p.drawerH = dT;
-      p.drawerH += (dT - p.drawerH) * ease;
-      if (!live && p.drawerH < 0.5) { p.drawerH = 0; p.drawer = null; }
+      const wT = p.expanded ? Layout.ExpandedW : live ? Layout.DrawerW : Layout.PillW;
+      const hT = p.expanded ? Layout.PillH + Layout.ExpandedPad + expandedRowsHeight(p.recent) : Layout.PillH + (live ? drawerHeight(live.lines.length) : 0);
+      if (p.justBorn) { p.w = wT; p.h = hT; } // 剛出現：直接就位，不從 0 長出來
+      p.w += (wT - p.w) * ease; p.h += (hT - p.h) * ease;
+      p.drawerH = p.expanded ? 0 : Math.max(0, p.h - Layout.PillH); // 方塊裡輸出區目前的高度
+      if (!live && p.drawerH < 0.5) p.drawer = null;
     }
     const groups: { agent: FlowAgent | null; pills: FlowPill[] }[] = [];
     const mainPills = list.filter(p => p.agent === null);
     if (mainPills.length > 0) groups.push({ agent: null, pills: mainPills });
     for (const a of this.agents) groups.push({ agent: a, pills: list.filter(p => p.agent === a) });
-    const sumH = (pills: FlowPill[]): number => pills.reduce((s, p) => s + p.h + p.drawerH, 0);
+    const sumH = (pills: FlowPill[]): number => pills.reduce((s, p) => s + p.h, 0);
     const heightOf = (g: { agent: FlowAgent | null; pills: FlowPill[] }): number =>
       Math.max(g.agent === null ? 0 : 72, sumH(g.pills) + Math.max(0, g.pills.length - 1) * gap);
     const total = groups.reduce((s, g) => s + heightOf(g), 0) + Math.max(0, groups.length - 1) * Layout.GroupGap;
@@ -866,7 +865,7 @@ export class FlowModel {
         p.targetY = rowTop + Layout.PillH / 2;
         if (p.justBorn) p.y = p.targetY;
         p.y += (p.targetY - p.y) * Math.min(1, dt * 6);
-        rowTop += p.h + p.drawerH + gap;
+        rowTop += p.h + gap;
         if (p.flash > 0) p.flash = Math.max(0, p.flash - dt * FlashDecay);
         // 「執行中」的亮度用緩動（慢升慢降），不要直接開關：AI 連續執行很多很快的工具時，布林值會讓發光一開一關
         p.runLevel += ((p.running > 0 ? 1 : 0) - p.runLevel) * Math.min(1, dt * 2);

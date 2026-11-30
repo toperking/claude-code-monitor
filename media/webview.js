@@ -289,7 +289,7 @@
     /** 最近幾筆呼叫，最新的在最前面。 */
     recent = [];
     expanded = false;
-    /** 下方突出面板：目前高度（緩動）與最後一次要畫的內容（淡出時仍要有字可畫）。 */
+    /** 方塊裡的輸出區：目前高度（緩動）與最後一次要畫的內容（淡出時仍要有字可畫）。 */
     drawerH = 0;
     drawer = null;
     justBorn = true;
@@ -527,7 +527,7 @@
     nowMs = 0;
     /** 某個方塊尾巴要顯示的小標籤。展開時下方已列出呼叫，就不再重複顯示。 */
     tailOf(p) {
-      return p.expanded ? NoTailChips : tailChips(p.recent, this.nowMs);
+      return p.expanded || p.drawer ? NoTailChips : tailChips(p.recent, this.nowMs);
     }
     /**
      * 方塊「輸出連線」的起點 x：沒有小標籤時就是方塊右緣；有的話接在最後一張標籤（或「+N」）之後，
@@ -976,29 +976,24 @@
       const gap = Layout.RowH - Layout.PillH;
       const ease = Math.min(1, dt * 8);
       for (const p of list) {
-        const wT = p.expanded ? Layout.ExpandedW : Layout.PillW;
-        const hT = p.expanded ? Layout.PillH + Layout.ExpandedPad + expandedRowsHeight(p.recent) : Layout.PillH;
+        const live = p.expanded ? null : drawerContent(p.recent, now);
+        if (live) p.drawer = live;
+        const wT = p.expanded ? Layout.ExpandedW : live ? Layout.DrawerW : Layout.PillW;
+        const hT = p.expanded ? Layout.PillH + Layout.ExpandedPad + expandedRowsHeight(p.recent) : Layout.PillH + (live ? drawerHeight(live.lines.length) : 0);
         if (p.justBorn) {
           p.w = wT;
           p.h = hT;
         }
         p.w += (wT - p.w) * ease;
         p.h += (hT - p.h) * ease;
-        const live = p.expanded ? null : drawerContent(p.recent, now);
-        if (live) p.drawer = live;
-        const dT = live ? drawerHeight(live.lines.length) : 0;
-        if (p.justBorn) p.drawerH = dT;
-        p.drawerH += (dT - p.drawerH) * ease;
-        if (!live && p.drawerH < 0.5) {
-          p.drawerH = 0;
-          p.drawer = null;
-        }
+        p.drawerH = p.expanded ? 0 : Math.max(0, p.h - Layout.PillH);
+        if (!live && p.drawerH < 0.5) p.drawer = null;
       }
       const groups = [];
       const mainPills = list.filter((p) => p.agent === null);
       if (mainPills.length > 0) groups.push({ agent: null, pills: mainPills });
       for (const a of this.agents) groups.push({ agent: a, pills: list.filter((p) => p.agent === a) });
-      const sumH = (pills) => pills.reduce((s, p) => s + p.h + p.drawerH, 0);
+      const sumH = (pills) => pills.reduce((s, p) => s + p.h, 0);
       const heightOf = (g) => Math.max(g.agent === null ? 0 : 72, sumH(g.pills) + Math.max(0, g.pills.length - 1) * gap);
       const total = groups.reduce((s, g) => s + heightOf(g), 0) + Math.max(0, groups.length - 1) * Layout.GroupGap;
       this.columnHeight = total;
@@ -1015,7 +1010,7 @@
           p.targetY = rowTop + Layout.PillH / 2;
           if (p.justBorn) p.y = p.targetY;
           p.y += (p.targetY - p.y) * Math.min(1, dt * 6);
-          rowTop += p.h + p.drawerH + gap;
+          rowTop += p.h + gap;
           if (p.flash > 0) p.flash = Math.max(0, p.flash - dt * FlashDecay);
           p.runLevel += ((p.running > 0 ? 1 : 0) - p.runLevel) * Math.min(1, dt * 2);
           p.runSeconds = p.running > 0 ? p.runSeconds + dt : 0;
@@ -1786,7 +1781,7 @@
           this.text(runLabel ? `\u2026${p.running}` : "\xD7" + p.count, x + p.w - 28, y + Layout.PillH / 2, 10, runLabel ? Palette.Warn : Palette.Sub, { mono: true, align: "right" });
           this.text(p.expanded ? "\u25BE" : "\u25B8", x + p.w - 14, y + Layout.PillH / 2, 10, hover ? Palette.Text : Palette.Dim, { mono: true, align: "center" });
           this.drawRows(p, x, y, corner);
-          this.drawDrawer(p, x, y + p.h);
+          this.drawOutput(p, x, y, corner);
           this.drawTail(m, p);
           this.circle(x, p.y, 3, rgba(p.color));
           this.circle(x + p.w, p.y, 3, rgba(p.color));
@@ -1802,34 +1797,36 @@
         });
       }
     }
-    // 方塊下方突出的即時輸出面板（終端機樣式）：執行中顯示指令與閃動游標，結束後顯示輸出最後幾行，過一陣子淡出
-    drawDrawer(p, x, top) {
+    // 方塊「裡面」的即時輸出（終端機樣式）：標題列下方一條分隔線，右上角小標籤「N lines」（執行中是 running），
+    // 接著從輸出開頭顯示最多 3 行；還有更多行時最後一行往下淡出。結束約 8 秒後整塊收回。
+    drawOutput(p, x, y, corner) {
       const d = p.drawer;
-      if (!d || p.drawerH < 1) return;
+      const inner = p.h - Layout.PillH;
+      if (!d || p.expanded || inner < 2) return;
       const full = drawerHeight(d.lines.length);
-      const show = Math.min(1, p.drawerH / full);
+      const show = Math.min(1, inner / full);
       const accent = d.running ? Palette.Warn : d.result === ToolResult.Ok ? Palette.Ok : d.result === ToolResult.Failed ? Palette.Fail : Palette.Sub;
-      const w = Math.max(p.w, Layout.DrawerW), boxTop = top + 4 + Layout.DrawerLabelH, h = Math.max(4, p.drawerH - 6 - Layout.DrawerLabelH);
       const c = this.ctx;
       c.save();
-      c.globalAlpha *= show;
-      this.lineSeg(x + 18, top, x + 18, top + 4, rgba(p.color, 0.6), 1.2);
-      this.text(d.running ? "running" : `${d.total} lines`, x + 4, top + 4 + Layout.DrawerLabelH / 2, 9, Palette.Dim, { mono: true });
-      this.fillRR(x, boxTop, w, h, 8, rgba("#0a0d12", 0.94), rgba(accent, 0.55), 1.2);
-      this.rr(x, boxTop, w, h, 8);
+      this.rr(x, y, p.w, p.h, corner);
       c.clip();
-      const chars = Math.max(10, Math.floor((w - 28) / 5.6));
+      c.globalAlpha *= show;
+      const top = y + Layout.PillH;
+      this.lineSeg(x + 10, top, x + p.w - 10, top, rgba(p.color, 0.25), 1);
+      this.text(d.running ? "running" : `${d.total} lines`, x + p.w - 12, top + Layout.DrawerLabelH / 2 + 2, 9, accent, { mono: true, align: "right" });
+      const chars = Math.max(10, Math.floor((p.w - 28) / 5.6));
       d.lines.forEach((line, i) => {
-        const cy = boxTop + Layout.DrawerPadY / 2 + i * Layout.OutputLineH + Layout.OutputLineH / 2 + 1;
-        this.text(shorten(line, chars), x + 10, cy, 9.5, d.running ? Palette.Text : Palette.Sub, { mono: true });
-        if (d.running && i === d.lines.length - 1 && Math.floor(this.ms / 450) % 2 === 0) this.text("\u258C", x + w - 12, cy, 9.5, accent, { mono: true, align: "right" });
+        const cy = top + Layout.DrawerLabelH + 2 + i * Layout.OutputLineH + Layout.OutputLineH / 2;
+        this.text(shorten(line, chars), x + 12, cy, 9.5, d.running ? Palette.Text : Palette.Sub, { mono: true });
+        if (d.running && i === d.lines.length - 1 && Math.floor(this.ms / 450) % 2 === 0) this.text("\u258C", x + p.w - 12, cy, 9.5, accent, { mono: true, align: "right" });
       });
       if (d.total > d.lines.length) {
-        const g = c.createLinearGradient(0, boxTop + h - Layout.OutputLineH * 1.6, 0, boxTop + h);
-        g.addColorStop(0, rgba("#0a0d12", 0));
-        g.addColorStop(1, rgba("#0a0d12", 0.97));
+        const gy = y + p.h - Layout.OutputLineH * 1.6;
+        const g = c.createLinearGradient(0, gy, 0, y + p.h);
+        g.addColorStop(0, rgba("#10141a", 0));
+        g.addColorStop(1, rgba("#10141a", 0.97));
         c.fillStyle = g;
-        c.fillRect(x, boxTop + h - Layout.OutputLineH * 1.6, w, Layout.OutputLineH * 1.6);
+        c.fillRect(x, gy, p.w, Layout.OutputLineH * 1.6);
       }
       c.restore();
     }
@@ -1837,6 +1834,7 @@
     drawRows(p, x, y, corner) {
       const open = Math.min(1, Math.max(0, (p.h - Layout.PillH) / 24));
       if (open <= 0.02 || p.recent.length === 0 && !p.expanded) return;
+      if (!p.expanded && p.drawer) return;
       const c = this.ctx;
       c.save();
       this.rr(x, y, p.w, p.h, corner);

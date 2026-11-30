@@ -458,7 +458,7 @@ export class FlowRenderer {
         this.text(runLabel ? `…${p.running}` : '×' + p.count, x + p.w - 28, y + Layout.PillH / 2, 10, runLabel ? Palette.Warn : Palette.Sub, { mono: true, align: 'right' });
         this.text(p.expanded ? '▾' : '▸', x + p.w - 14, y + Layout.PillH / 2, 10, hover ? Palette.Text : Palette.Dim, { mono: true, align: 'center' });
         this.drawRows(p, x, y, corner);
-        this.drawDrawer(p, x, y + p.h);
+        this.drawOutput(p, x, y, corner);
         this.drawTail(m, p);
         // 兩端連接點
         this.circle(x, p.y, 3, rgba(p.color));
@@ -477,32 +477,33 @@ export class FlowRenderer {
     }
   }
 
-  // 方塊下方突出的即時輸出面板（終端機樣式）：執行中顯示指令與閃動游標，結束後顯示輸出最後幾行，過一陣子淡出
-  private drawDrawer(p: FlowPill, x: number, top: number): void {
+  // 方塊「裡面」的即時輸出（終端機樣式）：標題列下方一條分隔線，右上角小標籤「N lines」（執行中是 running），
+  // 接著從輸出開頭顯示最多 3 行；還有更多行時最後一行往下淡出。結束約 8 秒後整塊收回。
+  private drawOutput(p: FlowPill, x: number, y: number, corner: number): void {
     const d = p.drawer;
-    if (!d || p.drawerH < 1) return;
+    const inner = p.h - Layout.PillH;
+    if (!d || p.expanded || inner < 2) return;
     const full = drawerHeight(d.lines.length);
-    const show = Math.min(1, p.drawerH / full);
+    const show = Math.min(1, inner / full);
     const accent = d.running ? Palette.Warn : d.result === ToolResult.Ok ? Palette.Ok : d.result === ToolResult.Failed ? Palette.Fail : Palette.Sub;
-    const w = Math.max(p.w, Layout.DrawerW), boxTop = top + 4 + Layout.DrawerLabelH, h = Math.max(4, p.drawerH - 6 - Layout.DrawerLabelH);
     const c = this.ctx;
     c.save();
+    this.rr(x, y, p.w, p.h, corner); c.clip();
     c.globalAlpha *= show;
-    this.lineSeg(x + 18, top, x + 18, top + 4, rgba(p.color, 0.6), 1.2); // 接在方塊底邊的小連接線
-    // 框外右上方的小標籤：輸出行數（執行中顯示 running）
-    this.text(d.running ? 'running' : `${d.total} lines`, x + 4, top + 4 + Layout.DrawerLabelH / 2, 9, Palette.Dim, { mono: true });
-    this.fillRR(x, boxTop, w, h, 8, rgba('#0a0d12', 0.94), rgba(accent, 0.55), 1.2);
-    this.rr(x, boxTop, w, h, 8); c.clip();
-    const chars = Math.max(10, Math.floor((w - 28) / 5.6));
+    const top = y + Layout.PillH;
+    this.lineSeg(x + 10, top, x + p.w - 10, top, rgba(p.color, 0.25), 1);
+    this.text(d.running ? 'running' : `${d.total} lines`, x + p.w - 12, top + Layout.DrawerLabelH / 2 + 2, 9, accent, { mono: true, align: 'right' });
+    const chars = Math.max(10, Math.floor((p.w - 28) / 5.6));
     d.lines.forEach((line, i) => {
-      const cy = boxTop + Layout.DrawerPadY / 2 + i * Layout.OutputLineH + Layout.OutputLineH / 2 + 1;
-      this.text(shorten(line, chars), x + 10, cy, 9.5, d.running ? Palette.Text : Palette.Sub, { mono: true });
-      if (d.running && i === d.lines.length - 1 && Math.floor(this.ms / 450) % 2 === 0) this.text('▌', x + w - 12, cy, 9.5, accent, { mono: true, align: 'right' });
+      const cy = top + Layout.DrawerLabelH + 2 + i * Layout.OutputLineH + Layout.OutputLineH / 2;
+      this.text(shorten(line, chars), x + 12, cy, 9.5, d.running ? Palette.Text : Palette.Sub, { mono: true });
+      if (d.running && i === d.lines.length - 1 && Math.floor(this.ms / 450) % 2 === 0) this.text('▌', x + p.w - 12, cy, 9.5, accent, { mono: true, align: 'right' });
     });
-    if (d.total > d.lines.length) { // 還有更多行：最後一行往下淡出，像第一張參考圖
-      const g = c.createLinearGradient(0, boxTop + h - Layout.OutputLineH * 1.6, 0, boxTop + h);
-      g.addColorStop(0, rgba('#0a0d12', 0)); g.addColorStop(1, rgba('#0a0d12', 0.97));
-      c.fillStyle = g; c.fillRect(x, boxTop + h - Layout.OutputLineH * 1.6, w, Layout.OutputLineH * 1.6);
+    if (d.total > d.lines.length) { // 還有更多行：最後一行往下淡出，像參考圖
+      const gy = y + p.h - Layout.OutputLineH * 1.6;
+      const g = c.createLinearGradient(0, gy, 0, y + p.h);
+      g.addColorStop(0, rgba('#10141a', 0)); g.addColorStop(1, rgba('#10141a', 0.97));
+      c.fillStyle = g; c.fillRect(x, gy, p.w, Layout.OutputLineH * 1.6);
     }
     c.restore();
   }
@@ -511,6 +512,7 @@ export class FlowRenderer {
   private drawRows(p: FlowPill, x: number, y: number, corner: number): void {
     const open = Math.min(1, Math.max(0, (p.h - Layout.PillH) / 24)); // 展開動畫進行中：內容隨高度淡入，並裁切不外溢
     if (open <= 0.02 || (p.recent.length === 0 && !p.expanded)) return;
+    if (!p.expanded && p.drawer) return; // 方塊因為「裡面的即時輸出」變高時，不是展開，不要畫呼叫清單
     const c = this.ctx;
     c.save();
     this.rr(x, y, p.w, p.h, corner); c.clip();
