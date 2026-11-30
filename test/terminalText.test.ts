@@ -43,7 +43,8 @@ describe('方塊下方突出的即時輸出面板', () => {
   });
 
   it('剛結束且有輸出：顯示輸出；超過停留時間、沒有輸出、沒有呼叫都不顯示', () => {
-    expect(drawerContent([done({})], at + 2000)).toMatchObject({ running: false, lines: ['a', 'b'] });
+    expect(drawerContent([done({})], at + 2000)).toMatchObject({ running: false, lines: ['a', 'b'], total: 2 });
+    expect(drawerContent([done({ output: ['1', '2', '3', '4', '5'].join('\n') })], at + 2000)).toMatchObject({ lines: ['1', '2', '3'], total: 5 }); // 從開頭取 3 行，標籤顯示總行數
     expect(drawerContent([done({})], at + 1000 + Layout.DrawerLingerMs + 1)).toBeNull();
     expect(drawerContent([done({ output: undefined })], at + 2000)).toBeNull();
     expect(drawerContent([], at)).toBeNull();

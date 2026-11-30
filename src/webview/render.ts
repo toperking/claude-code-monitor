@@ -484,19 +484,26 @@ export class FlowRenderer {
     const full = drawerHeight(d.lines.length);
     const show = Math.min(1, p.drawerH / full);
     const accent = d.running ? Palette.Warn : d.result === ToolResult.Ok ? Palette.Ok : d.result === ToolResult.Failed ? Palette.Fail : Palette.Sub;
-    const w = Math.max(p.w, Layout.DrawerW), h = Math.max(4, p.drawerH - 6);
+    const w = Math.max(p.w, Layout.DrawerW), boxTop = top + 4 + Layout.DrawerLabelH, h = Math.max(4, p.drawerH - 6 - Layout.DrawerLabelH);
     const c = this.ctx;
     c.save();
     c.globalAlpha *= show;
     this.lineSeg(x + 18, top, x + 18, top + 4, rgba(p.color, 0.6), 1.2); // 接在方塊底邊的小連接線
-    this.fillRR(x, top + 4, w, h, 8, rgba('#0a0d12', 0.94), rgba(accent, 0.55), 1.2);
-    this.rr(x, top + 4, w, h, 8); c.clip();
+    // 框外右上方的小標籤：輸出行數（執行中顯示 running）
+    this.text(d.running ? 'running' : `${d.total} lines`, x + 4, top + 4 + Layout.DrawerLabelH / 2, 9, Palette.Dim, { mono: true });
+    this.fillRR(x, boxTop, w, h, 8, rgba('#0a0d12', 0.94), rgba(accent, 0.55), 1.2);
+    this.rr(x, boxTop, w, h, 8); c.clip();
     const chars = Math.max(10, Math.floor((w - 28) / 5.6));
     d.lines.forEach((line, i) => {
-      const cy = top + 4 + Layout.DrawerPadY / 2 + i * Layout.OutputLineH + Layout.OutputLineH / 2 + 1;
+      const cy = boxTop + Layout.DrawerPadY / 2 + i * Layout.OutputLineH + Layout.OutputLineH / 2 + 1;
       this.text(shorten(line, chars), x + 10, cy, 9.5, d.running ? Palette.Text : Palette.Sub, { mono: true });
       if (d.running && i === d.lines.length - 1 && Math.floor(this.ms / 450) % 2 === 0) this.text('▌', x + w - 12, cy, 9.5, accent, { mono: true, align: 'right' });
     });
+    if (d.total > d.lines.length) { // 還有更多行：最後一行往下淡出，像第一張參考圖
+      const g = c.createLinearGradient(0, boxTop + h - Layout.OutputLineH * 1.6, 0, boxTop + h);
+      g.addColorStop(0, rgba('#0a0d12', 0)); g.addColorStop(1, rgba('#0a0d12', 0.97));
+      c.fillStyle = g; c.fillRect(x, boxTop + h - Layout.OutputLineH * 1.6, w, Layout.OutputLineH * 1.6);
+    }
     c.restore();
   }
 

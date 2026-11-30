@@ -29,7 +29,7 @@ export const Layout = {
   MaxRows: 14,
   // 列距 52（方塊 32 + 間距 20）；主 session 與各子代理的方塊群之間再多留 48，免得展開一塊就擠到鄰居
   RowH: 52, PillW: 176, PillH: 32, GroupGap: 48,
-  ExpandedW: 360, ExpandedRows: 5, ExpandedRowH: 18, ExpandedPad: 12, OutputLineH: 13, DrawerW: 300, DrawerPadY: 8, DrawerLingerMs: 8000,
+  ExpandedW: 360, ExpandedRows: 5, ExpandedRowH: 18, ExpandedPad: 12, OutputLineH: 13, DrawerW: 300, DrawerPadY: 8, DrawerLabelH: 12, DrawerLingerMs: 8000,
   ChipX: -650, ChipW: 140, ChipH: 28,
   // 方塊尾巴的小標籤：寬、高、標籤間距、與方塊的距離、「+N」預留寬度
   // TailW 是單張標籤的最大寬度；多張串在一起時，總寬度不超過 TailBudget（每張自動縮窄，最窄 TailMinW）
@@ -47,19 +47,21 @@ export const Layout = {
   SquadSpacing: 64,
 };
 /** 方塊下方突出的即時輸出面板內容：最新一筆呼叫執行中（顯示指令與閃動游標），或剛結束不久且有輸出。 */
-export interface DrawerContent { lines: string[]; running: boolean; result: string }
+export interface DrawerContent { lines: string[]; /** 輸出總行數（框外標籤「N lines」用；比 lines 多就代表底部被截掉，要淡出）。 */ total: number; running: boolean; result: string }
 export function drawerContent(recent: readonly ToolCallDto[], now: number): DrawerContent | null {
   const c = recent[0];
   if (!c) return null;
   if (c.result === ToolResult.Running) {
     const first = (c.command || c.summary).split('\n')[0];
-    return first ? { lines: ['$ ' + first], running: true, result: c.result } : null;
+    return first ? { lines: ['$ ' + first], total: 1, running: true, result: c.result } : null;
   }
   if (now - (c.time + Math.max(0, c.durationSeconds) * 1000) > Layout.DrawerLingerMs) return null;
-  const lines = outputPreview(c.output);
-  return lines.length > 0 ? { lines, running: false, result: c.result } : null;
+  const all = (c.output ?? '').split('\n').filter(l => l.trim().length > 0);
+  return all.length > 0 ? { lines: all.slice(0, MaxDrawerLines), total: all.length, running: false, result: c.result } : null;
 }
-export const drawerHeight = (lines: number): number => (lines > 0 ? lines * Layout.OutputLineH + Layout.DrawerPadY : 0);
+/** 突出面板的框裡最多顯示幾行（從輸出的開頭算起，超過的底部淡出）。 */
+export const MaxDrawerLines = 3;
+export const drawerHeight = (lines: number): number => (lines > 0 ? lines * Layout.OutputLineH + Layout.DrawerPadY + Layout.DrawerLabelH : 0);
 
 /** 展開的工具方塊內容高度：每筆呼叫一列，有輸出的再加上輸出行（終端機樣式）；至少留一列。 */
 export function expandedRowsHeight(recent: readonly ToolCallDto[]): number {
