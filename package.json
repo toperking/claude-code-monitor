@@ -2,7 +2,7 @@
   "name": "claude-code-monitor",
   "displayName": "Claude/codex Monitor 本機監控",
   "description": "Claude 與 Codex 動態大腦流程桌布，主／子代理獨立、所有來源共用一組裝甲手腳輸出：唯讀本機逐字稿。",
-  "version": "0.5.24",
+  "version": "0.5.25",
   "publisher": "toperking",
   "license": "MIT",
   "repository": {
@@ -168,6 +168,7 @@
     }
   },
   "scripts": {
+    "gallery": "esbuild test/gallery.ts --bundle --outfile=test/gallery.js --target=chrome110",
     "build": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc --noEmit",

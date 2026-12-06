@@ -57,29 +57,28 @@ function poly(...pts: [number, number][]): Path2D {
   p.closePath();
   return p;
 }
-const HornGeo = (() => { const p = new Path2D(); p.moveTo(2.2, -10.4); p.quadraticCurveTo(7.8, -10.0, 6.4, -16); return p; })(); // 彎月：先往外、再向上
-const ChestGeo = poly([-6, -5.5], [6, -5.5], [4.4, 4], [-4.4, 4]);
-const CrestGeo = poly([-1.2, -12.2], [1.2, -12.2], [0, -15.6]);
+// ── 機器人的幾何（單位座標，只建一次）：Q 版機器人大約 31 單位高，腳底在 y≈12、頭頂天線在 y≈-18 ──
 const FlameGeo = poly([-1.4, 0], [1.4, 0], [0, 1]);
-const ChestSideGeo = poly([-3.4, -5.5], [3.4, -5.5], [2.6, 4], [-2.8, 4]);
-const CrestSideGeo = poly([-1.6, -12.2], [0.6, -12.2], [-0.6, -15.2]);
-const HornSideGeo = (() => { const p = new Path2D(); p.moveTo(0.2, -11.8); p.quadraticCurveTo(5.2, -11.2, 5.4, -15.8); return p; })(); // 側面只看得到一支角：往前彎
-
-// ── 怪獸機甲（子代理用）的幾何：黑色裝甲＋金色鉤爪大腳＋紅橘色蝙蝠翅膀＋藍色頭帶白色口罩與金色尖角＋肩砲 ──
-// 參考使用者給的圖，只取輪廓與配色，用簡化的向量重畫（不是描圖）。單位座標與主機器人相同。
-const WingGeo = poly([0, 0], [8, -9], [21, -18], [18, -9], [22, -3], [15, -5], [16, 4], [9, 0], [9, 8], [2, 5]); // 右翼，原點＝肩膀；左翼用 scale(-1,1) 鏡射
-const FootGeo = poly([-3.6, 0], [3.6, 0], [4, 2.4], [3.1, 2.4], [2.4, 5.4], [1.7, 2.4], [0.7, 2.4], [0, 5.8], [-0.7, 2.4], [-1.7, 2.4], [-2.4, 5.4], [-3.1, 2.4], [-4, 2.4]); // 三爪大腳（正面）
-const SideFootGeo = poly([-2.6, 0], [3.2, 0], [7.8, 1.5], [4.4, 1.5], [8.2, 3.0], [4.0, 2.7], [7.4, 4.5], [3.2, 3.6], [-2.6, 3.4]); // 鉤爪大腳（側面，腳尖朝 +x）
-const MonsterHornGeo = poly([-1, -12], [1, -12], [0, -17.6]); // 頭頂中央的金色尖角
-const BladeGeo = poly([2.4, -10.6], [8.8, -16.4], [5.6, -10.4], [3.8, -9.4]); // 右側向後上方掃的金色刀刃；左側鏡射
-const MonsterChestGeo = poly([-6.2, -5.8], [6.2, -5.8], [4.6, 3.6], [-4.6, 3.6]);
-const MonsterChestSideGeo = poly([-3.6, -5.8], [3.6, -5.8], [2.8, 3.6], [-3, 3.6]);
-const MuzzleGeo = poly([-2.8, -8.4], [2.8, -8.4], [1.6, -5.2], [-1.6, -5.2]); // 白色口罩（正面）
-const SideMuzzleGeo = poly([2.2, -9.2], [6.2, -8.4], [5.6, -6.8], [2.4, -6.4]); // 白色口罩（側面，朝前）
-const SideBladeGeo = poly([-0.8, -11.2], [-6, -15, ], [-2.4, -10.2]); // 側面：向後掃的金色刀刃
-const SideHornGeo = poly([0.6, -12], [2.4, -12], [3.8, -17.4]); // 側面：向前傾的尖角
-const TailGeo = (() => { const p = new Path2D(); p.moveTo(2, 9); p.bezierCurveTo(10, 11, 16, 7, 14.5, -0.5); return p; })(); // 藍色尾巴（正面，捲在右邊）
+const WingGeo = poly([0, 0], [8, -9], [21, -18], [18, -9], [22, -3], [15, -5], [16, 4], [9, 0], [9, 8], [2, 5]); // 怪獸的蝙蝠翅膀（右翼，原點＝肩膀；左翼用 scale(-1,1) 鏡射；畫的時候縮小一半）
+const FangGeo = poly([-0.45, 0], [0.45, 0], [0, 1.05]); // 小虎牙
+const HornCone = poly([-1.3, 0], [1.3, 0], [0, -3.4]); // 怪獸頭上的小角
+const TailGeo = (() => { const p = new Path2D(); p.moveTo(2, 9); p.bezierCurveTo(10, 11, 16, 7, 14.5, -0.5); return p; })(); // 尾巴（正面，捲在右邊）
 const SideTailGeo = (() => { const p = new Path2D(); p.moveTo(-2.4, 7); p.bezierCurveTo(-9, 9, -14, 6, -15.5, 0); return p; })(); // 側面：尾巴往後甩
+
+/** 兩種機器人共用同一套畫法，只換配色與配件：主 AI＝白色機身＋青色光＋天線；子代理＝紫色機身＋橘色光＋小角、翅膀、尾巴、虎牙。 */
+interface Chibi {
+  monster: boolean; accent: string;
+  body: string; bodyEdge: string; belly: string; head: string; headEdge: string; face: string;
+  boot: string; bootEdge: string; hand: string; handDim: string; trim: string; lid: string; lidEdge: string;
+}
+const MainTheme: Chibi = {
+  monster: false, accent: '#7ff3ff', body: '#f4f7fb', bodyEdge: '#9fb0c2', belly: '#d9e4f0', head: '#f8fafd', headEdge: '#9fb0c2', face: '#121a26',
+  boot: '#2f5bd0', bootEdge: '#7aa0ff', hand: '#ffe07a', handDim: '#d9b955', trim: '#ee4a40', lid: '#56617a', lidEdge: '#a7b4c6',
+};
+const MonsterTheme: Chibi = {
+  monster: true, accent: '#ffa24a', body: '#7b6ad6', bodyEdge: '#43388a', belly: '#e6dcff', head: '#8c7be2', headEdge: '#43388a', face: '#1a1432',
+  boot: '#2e2566', bootEdge: '#ffb347', hand: '#ffd36b', handDim: '#c79a38', trim: '#ffb347', lid: '#2b2358', lidEdge: '#8c7be2',
+};
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** 出拳火花的顏色：平常是各自的暖色；在 Output 處理結果時依結果變色（成功綠、失敗紅）。 */
@@ -718,43 +717,69 @@ export class FlowRenderer {
     }
   }
 
-  // ── 機器人 ───────────────────────────────────────────────────────────
+  // ── 機器人（可愛 Q 版：大頭、圓眼睛、腮紅，抱著筆電敲鍵盤）──────────────────────────────
   // 位置、動作權重、推進強度都來自 FlowModel；這裡只負責「依權重混合各關節角度」並畫外形。
-  // 動作：站（待命）、坐（AI 停下來）、飛（移動中，身體往前倒、領頭那隻手舉起）、攻擊（側身對著執行中的工具出拳）、
-  //       歡呼（成功，雙手舉起小跳）、受創（失敗，眼睛變紅、抖動後仰）。主機器人核心與眼睛是青色、子代理的是橘色。
+  // 動作：站／坐（面前擺著筆電，雙手在鍵盤上輪流敲，螢幕的光打在臉上）、飛（收起筆電，身體往前倒、領頭那隻手舉起）、
+  //       操作電腦（原本的「攻擊」出拳已取消：側身對著執行中的工具猛敲筆電鍵盤，資料小方塊往目標飛出去）、歡呼（成功，瞇眼笑、雙手舉起）、受創（失敗，> < 眼睛、抖動後仰）。
+  // 主機器人是白色機身、青色光；子代理（怪獸）是紫色機身、橘色光，多了小角、蝙蝠翅膀、尾巴與小虎牙。
   private drawAliens(m: FlowModel): void {
-    for (const u of m.aliens) {
-      if (u.isMonster) this.drawMonster(m, u); // 子代理：怪獸機甲
-      else this.drawAlien(m, u); // 主 AI：超級機器人
+    for (const u of m.aliens) this.drawChibi(m, u, u.isMonster ? MonsterTheme : MainTheme);
+  }
+
+  /** 眼睛：正常＝大圓眼＋高光（會眨眼）；歡呼＝瞇成 ^；受創＝> <。xs 是每隻眼的 x（正面兩隻、側面一隻）。 */
+  private chibiEyes(m: FlowModel, u: FlowAlien, xs: number[], y: number, eye: string, lookX: number, lookY: number): void {
+    const c = this.ctx;
+    const ph = (this.ms / 1000 + u.seed) % 4.2;
+    const blink = !m.reduceMotion && ph < 0.16 ? Math.max(0.12, Math.abs(ph - 0.08) / 0.08) : 1;
+    for (const x of xs) {
+      if (u.wHurt > 0.5) {
+        const d = xs.length > 1 && x > 0 ? -1 : 1;
+        c.beginPath(); c.moveTo(x - d * 1.1, y - 1.2); c.lineTo(x + d * 1.1, y); c.lineTo(x - d * 1.1, y + 1.2);
+        c.strokeStyle = rgba(Palette.Fail); c.lineWidth = 0.8; c.lineCap = 'round'; c.stroke(); c.lineCap = 'butt';
+      } else if (u.wCheer > 0.5) {
+        c.beginPath(); c.arc(x, y + 0.7, 1.3, Math.PI * 1.12, Math.PI * 1.88);
+        c.strokeStyle = rgba(eye); c.lineWidth = 0.8; c.lineCap = 'round'; c.stroke(); c.lineCap = 'butt';
+      } else {
+        const ex = x + lookX, ey = y + lookY;
+        this.ellipse(ex, ey, 1.3, 1.65 * blink, rgba(eye));
+        if (blink > 0.5) {
+          this.circle(ex - 0.45, ey - 0.7, 0.5, rgba('#ffffff', 0.95));
+          this.circle(ex + 0.5, ey + 0.65, 0.25, rgba('#ffffff', 0.6));
+        }
+      }
     }
   }
 
-  // ── 怪獸機甲（子代理）────────────────────────────────────────────────────
-  // 與主機器人共用同一套動作（位置、權重、出拳節奏都來自 FlowModel），只是外形不同：
-  // 翅膀在飛行與攻擊時張開、平常收攏；尾巴微微擺動；左手是肩砲，右手是鉤爪。
-  private drawMonster(m: FlowModel, u: FlowAlien): void {
+  /** 嘴巴：微笑；歡呼＝張嘴笑；受創＝一條短線；怪獸多兩顆小虎牙。 */
+  private chibiMouth(u: FlowAlien, x: number, y: number, eye: string, fang: boolean): void {
+    const c = this.ctx;
+    if (u.wHurt > 0.5) { this.lineSeg(x - 1, y, x + 1, y, rgba('#ff8f8f'), 0.55, true); return; }
+    if (u.wCheer > 0.5) { this.ellipse(x, y + 0.1, 1.1, 0.95, rgba('#ff7a8a')); return; }
+    c.beginPath(); c.arc(x, y - 0.5, 1.15, Math.PI * 0.2, Math.PI * 0.8);
+    c.strokeStyle = rgba(eye, 0.9); c.lineWidth = 0.55; c.lineCap = 'round'; c.stroke(); c.lineCap = 'butt';
+    if (fang) for (const d of [-0.6, 0.6]) { c.save(); c.translate(x + d, y + 0.35); this.fillPath(FangGeo, rgba('#ffffff')); c.restore(); }
+  }
+
+  private drawChibi(m: FlowModel, u: FlowAlien, T: Chibi): void {
     if (u.alpha < 0.02) return;
-    const Black = '#1a1d24', Gold = '#e8b84a', GoldDark = '#a67c1a', ClawGold = '#f4e2a0', Red = '#d8402a', RedDark = '#8e1f14',
-      Blue = '#4a7fd4', BlueDark = '#2b4aa6', White = '#e9edf2', Steel = '#8e99a6';
     const c = this.ctx;
     const q = u.scale * Layout.AlienUnit;
-    const accent = u.tint ?? Palette.Task; // 眼睛與核心：橘色（分流的增援改用工具方塊的顏色）
-    const eye = u.wHurt > 0.5 ? Palette.Fail : '#ff5a3a';
-    const drop = 4.5 * u.wSit;
+    const accent = u.tint ?? T.accent;
+    const eye = u.wHurt > 0.5 ? Palette.Fail : accent;
+    const drop = 4.5 * u.wSit; // 坐下：身體放低、腿縮短
     const cy = u.y + u.bob + drop * q;
     const shake = m.reduceMotion ? 0 : Math.sin(this.ms / 18) * u.wHurt * 1.1;
     const deg = u.lean * 62 * u.wFly + u.tilt * 57 * 0.6 * (1 - u.wFly) - u.wHurt * 9 + u.wAttack * u.face * 7;
-    const punch = u.wAttack * Math.max(u.punch, u.punchB);
-    const turn = u.wAttack * Math.PI / 2;
+    const turn = u.wAttack * Math.PI / 2; // 操作電腦（執行中的工具）時轉成側身：正面橫向縮窄、側面展開
     const fx = Math.cos(turn), sx = Math.sin(turn);
     const sideOnly = u.wAttack > 0.97;
-    // 翅膀：飛行／攻擊／歡呼時張開；平常收攏並隨呼吸微微起伏；飛行時快速拍動
-    const spread = 0.55 + 0.45 * Math.max(u.wFly, u.wCheer, u.wAttack * 0.6);
+    const wLap = Math.max(0, 1 - u.wFly - u.wCheer - u.wHurt); // 筆電出現的程度：飛行、歡呼、受創時收起來
+    const spread = 0.55 + 0.45 * Math.max(u.wFly, u.wCheer, u.wAttack * 0.6); // 怪獸的小翅膀：飛行時張開
     const flap = m.reduceMotion ? 0 : (Math.sin(this.ms / 90) * 0.16 * u.wFly + Math.sin(this.ms / 380 + u.seed) * 0.04);
 
     c.save();
     c.globalAlpha *= Math.min(1, u.alpha);
-    this.glowCircle(u.x, cy, 10 * q, accent, 0.5 + 0.3 * punch, 14 * q);
+    this.glowCircle(u.x, cy, 9 * q, accent, 0.45 + 0.25 * u.wAttack, 14 * q);
     c.translate(u.x, cy + 6 * q); c.rotate(deg * Math.PI / 180); c.translate(-u.x, -(cy + 6 * q));
 
     if (!sideOnly) {
@@ -762,317 +787,187 @@ export class FlowRenderer {
       c.translate(u.x + shake * q, cy);
       c.scale(q * Math.max(fx, 0.03), q);
 
-      // 翅膀與尾巴（在身體後面）
-      for (const side of [-1, 1]) {
-        c.save(); c.translate(side * 4.6, -4.2); c.scale(side * spread, spread * (1 + flap));
-        this.fillPath(WingGeo, rgba(Red), rgba(Gold), 0.7);
-        for (const [x, y] of [[21, -18], [22, -3], [16, 4]]) this.lineSeg(0, 0, x, y, rgba(RedDark), 0.9, true); // 翼骨
-        c.restore();
-      }
-      c.save(); c.translate(0, Math.sin(this.ms / 300 + u.seed) * 0.4);
-      this.fillPath(TailGeo, null, rgba(Blue), 2.4, true);
-      c.restore();
-
-      // 腿與鉤爪大腳；腳底推進火焰
-      const flame = 2.2 + 5.5 * u.thrust + 3 * u.wFly + 0.9 * Math.sin(this.ms / 55 + u.x);
-      for (const side of [-1, 1]) {
-        const bx = side * (3.8 + 2.2 * u.wSit - 1.6 * u.wFly);
-        const footY = 11.2 - drop;
-        c.save(); c.translate(bx, footY + 5.4); c.scale(1, flame);
-        this.fillPath(FlameGeo, rgba('#ff8a3a', 0.6 + 0.4 * u.thrust));
-        c.restore();
-        this.fillRR(bx - 2.1, 4.5, 4.2, 7 - drop, 0.8, rgba(Black), rgba(Gold), 0.5); // 黑色裝甲腿
-        this.circle(bx, footY - 0.2, 1.7, rgba(White), rgba(Steel), 0.4); // 白色膝甲
-        c.save(); c.translate(bx, footY); this.fillPath(FootGeo, rgba(ClawGold), rgba(GoldDark), 0.5); c.restore(); // 金色三爪大腳
-      }
-      this.fillRR(-4.8, 3.4, 9.6, 2.4, 0.6, rgba(Gold), rgba(GoldDark), 0.5); // 金色腰帶
-
-      // 手臂：與主機器人共用同一套角度混合；左手＝肩砲，右手＝鉤爪
-      const lead = u.lean >= 0 ? 1 : -1;
-      const aimDeg = Math.atan2(-u.aimX, u.aimY) * 180 / Math.PI;
-      const tips: { x: number; y: number; p: number }[] = [{ x: 0, y: 0, p: 0 }, { x: 0, y: 0, p: 0 }];
-      const arms = (): void => {
+      // 怪獸：小蝙蝠翅膀與尾巴（在身體後面）
+      if (T.monster) {
         for (const side of [-1, 1]) {
-          let a = lerp(6, 22, u.wSit);
-          a = lerp(a, side === lead ? 158 : 26, u.wFly);
-          a = lerp(a, 165, u.wCheer);
-          if (side === u.waveSide) a = lerp(a, 150 + 18 * Math.sin(this.ms / 110), u.wWave);
-          a = lerp(a, 55 + 14 * Math.sin(this.ms / 60 + side), u.wHurt);
-          let theta = -side * a;
-          const p = side > 0 ? u.punch : u.punchB;
-          const ext = 7.5 * p * u.wAttack;
-          theta = lerp(theta, aimDeg - side * 6, u.wAttack);
-          const len = 7 + ext;
-          c.save();
-          c.translate(side * 8.6, -2.5); c.rotate(theta * Math.PI / 180); c.translate(-side * 8.6, 2.5);
-          this.fillRR(side * 8.6 - 1.9, -2.5, 3.8, len, 0.9, rgba(Black), rgba(Gold), 0.5); // 黑色裝甲臂
-          this.fillRR(side * 8.6 - 2.0, -2.5 + len * 0.45, 4.0, 1.0, 0.3, rgba(Gold)); // 金色臂環
-          if (side < 0) { // 肩砲：砲管＋砲口
-            this.fillRR(side * 8.6 - 1.3, -2.5 + len, 2.6, 3.8, 0.6, rgba(Steel), rgba(Black), 0.5);
-            this.fillRR(side * 8.6 - 1.7, -2.5 + len + 3.2, 3.4, 1.0, 0.3, rgba(Black));
-          } else { // 藍色鉤爪手＋三根金爪
-            this.circle(side * 8.6, -2.5 + len + 1.2, 2.3, rgba(Blue), rgba(BlueDark), 0.5);
-            for (const dx of [-1.4, 0, 1.4]) { // 爪子要接在手上：x 是「手的位置 + 偏移」（曾漏掉手的位置，三根爪子就畫到兩腿中間去了）
-              const cx = side * 8.6 + dx;
-              this.fillPath(poly([cx - 0.5, -2.5 + len + 2.8], [cx + 0.5, -2.5 + len + 2.8], [cx, -2.5 + len + 5]), rgba(ClawGold), null, 0, false);
-            }
-          }
+          c.save(); c.translate(side * 4.6, -3.4); c.scale(side * spread * 0.5, spread * 0.5 * (1 + flap));
+          this.fillPath(WingGeo, rgba('#ff7a7a'), rgba('#ffd36b'), 1.6);
           c.restore();
-          const rad = theta * Math.PI / 180;
-          tips[side > 0 ? 1 : 0] = { x: side * 8.6 - (len + 5) * Math.sin(rad), y: -2.5 + (len + 5) * Math.cos(rad), p: p * u.wAttack };
         }
-      };
-      if (u.wAttack <= 0.5) arms();
-
-      this.fillPath(MonsterChestGeo, rgba(Black), rgba(Gold), 0.6); // 黑色裝甲胸
-      this.fillPath(poly([-2.6, -5.4], [2.6, -5.4], [0, 1.8]), rgba(White)); // 白色 V 形胸板
-      for (const side of [-1, 1]) {
-        this.fillRR(side * 7.4 - 2.8, -6.8, 5.6, 4.6, 1.2, rgba(Black), rgba(Gold), 0.6); // 肩甲
-        this.lineSeg(side * 5.2, -3.4, side * 3.6, -1, rgba(Gold), 0.8, true); // 胸側金線
+        c.save(); c.translate(0, Math.sin(this.ms / 300 + u.seed) * 0.4);
+        this.fillPath(TailGeo, null, rgba(T.trim), 1.8, true);
+        this.circle(14.5, -0.5, 1.5, rgba(T.trim), rgba('#ffffff', 0.7), 0.4);
+        c.restore();
       }
-      this.glowCircle(0, -1.8, 1.6, accent, 1, 5);
-      this.circle(0, -1.8, 1.5 + 0.5 * punch, rgba(accent), rgba('#ffffff', 0.8), 0.4); // 胸口核心
-      if (u.wAttack > 0.5) arms();
 
-      // 頭：藍色頭盔、白色口罩、黑色面罩與發光眼、金色中央尖角與兩側刀刃
-      for (const side of [-1, 1]) { c.save(); c.scale(side, 1); this.fillPath(BladeGeo, rgba(Gold), rgba(GoldDark), 0.5); c.restore(); }
-      this.ellipse(0, -9, 3.9, 3.6, rgba(Blue), rgba(BlueDark), 0.6);
-      this.fillPath(MuzzleGeo, rgba(White), rgba(Steel), 0.4);
-      this.fillRR(-3.2, -10.6, 6.4, 2.2, 0.9, rgba(Black));
-      this.fillPath(MonsterHornGeo, rgba(Gold), rgba(GoldDark), 0.5);
-      const look = m.reduceMotion ? 0 : Math.min(0.9, Math.max(-0.9, u.tilt * 3));
-      for (const side of [-1, 1]) this.ellipse(side * 1.6 + look, -9.5, 0.95, 0.55, rgba(eye));
-
-      for (const t of tips)
-        if (t.p > 0.15 && u.wAttack < 0.5) this.glowCircle(t.x, t.y, 1.9 * (0.6 + 0.8 * t.p), sparkColor(u, '#ff9a4a'), Math.min(1, t.p * 1.2), 6);
-      c.restore();
-    }
-
-    if (sx > 0.03) this.drawMonsterSide(u, q, cy, sx, accent, eye, spread, flap); // 側面（攻擊時）
-    c.restore();
-  }
-
-  private drawMonsterSide(u: FlowAlien, q: number, cy: number, sx: number, accent: string, eye: string, spread: number, flap: number): void {
-    const Black = '#1a1d24', Gold = '#e8b84a', GoldDark = '#a67c1a', ClawGold = '#f4e2a0', Red = '#d8402a', RedDark = '#8e1f14',
-      Blue = '#4a7fd4', BlueDark = '#2b4aa6', White = '#e9edf2', Steel = '#8e99a6';
-    const c = this.ctx;
-    c.save();
-    c.translate(u.x, cy);
-    c.scale(q * sx * u.face, q);
-
-    // 翅膀（身體後面，往後上方張開）與尾巴
-    for (const [dx, dy, a] of [[-0.6, -3.6, 0.55], [-1.6, -4.2, 1]] as const) { // 遠側的翅膀較暗
-      c.save(); c.translate(dx, dy); c.scale(-spread * (a === 1 ? 1 : 0.9), spread * (1 + flap) * (a === 1 ? 1 : 0.9));
-      c.globalAlpha *= a === 1 ? 1 : 0.75;
-      this.fillPath(WingGeo, rgba(a === 1 ? Red : RedDark), rgba(Gold), 0.7);
-      for (const [x, y] of [[21, -18], [22, -3], [16, 4]]) this.lineSeg(0, 0, x, y, rgba(RedDark), 0.9, true);
-      c.restore();
-    }
-    this.fillPath(SideTailGeo, null, rgba(Blue), 2.4, true);
-
-    // 腿：後腳往後、前腳往前（弓步），金色鉤爪大腳朝前
-    for (const [hx, th] of [[-1.0, 18], [1.2, -16]] as const) {
-      c.save(); c.translate(hx, 4.5); c.rotate(th * Math.PI / 180); c.translate(-hx, -4.5);
-      this.fillRR(hx - 2, 4.5, 4, 7.5, 0.8, rgba(Black), rgba(Gold), 0.5);
-      c.restore();
-      const rad = th * Math.PI / 180;
-      const tx = hx - 7.5 * Math.sin(rad), ty = 4.5 + 7.5 * Math.cos(rad);
-      this.circle(tx, ty - 0.4, 1.6, rgba(White), rgba(Steel), 0.4);
-      c.save(); c.translate(tx, ty); this.fillPath(SideFootGeo, rgba(ClawGold), rgba(GoldDark), 0.5); c.restore();
-    }
-    this.fillRR(-3.6, 3.4, 7.2, 2.4, 0.6, rgba(Gold), rgba(GoldDark), 0.5);
-
-    // 遠側的手 → 身體 → 近側的手（肩砲）→ 肩甲：兩手輪流出擊
-    const tips: { x: number; y: number; p: number }[] = [];
-    const arm = (px: number, py: number, p: number, far: boolean, cannon: boolean): void => {
-      const theta = lerp(-30, -92, p);
-      const len = 7 + 7.5 * p;
-      c.save(); c.translate(px, py); c.rotate(theta * Math.PI / 180); c.translate(-px, -py);
-      this.fillRR(px - 1.8, py, 3.6, len, 0.9, rgba(far ? '#10121a' : Black), rgba(Gold), 0.5);
-      this.fillRR(px - 1.9, py + len * 0.45, 3.8, 1.0, 0.3, rgba(Gold));
-      if (cannon) { // 肩砲：砲管＋砲口
-        this.fillRR(px - 1.2, py + len, 2.4, 4.2, 0.6, rgba(Steel), rgba(Black), 0.5);
-        this.fillRR(px - 1.6, py + len + 3.6, 3.2, 1.0, 0.3, rgba(Black));
-      } else {
-        this.circle(px, py + len + 1.2, 2.1, rgba(far ? BlueDark : Blue), rgba(BlueDark), 0.5);
-        for (const dx of [-1.2, 0, 1.2]) this.fillPath(poly([px + dx - 0.45, py + len + 2.6], [px + dx + 0.45, py + len + 2.6], [px + dx, py + len + 4.6]), rgba(ClawGold));
-      }
-      c.restore();
-      const rad = theta * Math.PI / 180;
-      tips.push({ x: px - (len + 5.2) * Math.sin(rad), y: py + (len + 5.2) * Math.cos(rad), p });
-    };
-    arm(-0.6, -3.2, u.punchB, true, false);
-    this.fillPath(MonsterChestSideGeo, rgba(Black), rgba(Gold), 0.6);
-    this.fillPath(poly([2.2, -5.2], [3.5, -5.2], [2.8, 2], [1.8, 2]), rgba(White)); // 前胸的白色板
-    this.glowCircle(2.4, -1.6, 1.3, accent, 1, 4);
-    this.circle(2.4, -1.6, 1.2, rgba(accent), rgba('#ffffff', 0.8), 0.4);
-    arm(0.6, -3.4, u.punch, false, true);
-    this.fillRR(-2.6, -7, 5.2, 4.6, 1.2, rgba(Black), rgba(Gold), 0.6); // 肩甲
-
-    // 頭：側面的藍色頭盔、白色口罩往前、紅眼、向前傾的金角與向後掃的刀刃
-    this.fillPath(SideBladeGeo, rgba(Gold), rgba(GoldDark), 0.5);
-    this.ellipse(0.6, -9, 3.7, 3.5, rgba(Blue), rgba(BlueDark), 0.6);
-    this.fillPath(SideMuzzleGeo, rgba(White), rgba(Steel), 0.4);
-    this.fillRR(0.8, -10.8, 3.2, 2.0, 0.8, rgba(Black));
-    this.fillPath(SideHornGeo, rgba(Gold), rgba(GoldDark), 0.5);
-    this.ellipse(2.7, -9.8, 0.95, 0.55, rgba(eye));
-
-    for (const t of tips)
-      if (t.p > 0.15) this.glowCircle(t.x, t.y, 1.9 * (0.6 + 0.8 * t.p), sparkColor(u, '#ff9a4a'), Math.min(1, t.p * 1.2), 6);
-    c.restore();
-  }
-
-  private drawAlien(m: FlowModel, u: FlowAlien): void {
-    if (u.alpha < 0.02) return;
-    const Silver = '#c9d1da', SilverDark = '#8e99a6', Red = '#d8322b', RedLight = '#ff7a6a', Navy = '#2b4aa6',
-      NavyLight = '#7aa0ff', Gold = '#f2c230', Dark = '#12161c';
-    const c = this.ctx;
-    const q = u.scale * Layout.AlienUnit; // 約 85 像素高（子代理 0.7 倍）
-    const accent = u.tint ?? '#7ff3ff'; // 分流的增援：光暈用它正在打的工具方塊的顏色
-    const eye = u.wHurt > 0.5 ? Palette.Fail : accent;
-    const drop = 4.5 * u.wSit; // 坐下：胸口放低、腿縮短、靴子外八；腳底仍踩在同一條地平線
-    const cy = u.y + u.bob + drop * q;
-    const shake = m.reduceMotion ? 0 : Math.sin(this.ms / 18) * u.wHurt * 1.1;
-    const deg = u.lean * 62 * u.wFly + u.tilt * 57 * 0.6 * (1 - u.wFly) - u.wHurt * 9 + u.wAttack * u.face * 7; // 出拳時身體微微前傾
-    const punch = u.wAttack * Math.max(u.punch, u.punchB);
-    // 攻擊時轉成側身：正面的身體橫向縮窄（cos）、側面的剪影橫向展開（sin），像轉身一樣；全轉過去之後正面就不畫了
-    const turn = u.wAttack * Math.PI / 2;
-    const fx = Math.cos(turn), sx = Math.sin(turn);
-    const sideOnly = u.wAttack > 0.97;
-
-    c.save();
-    c.globalAlpha *= Math.min(1, u.alpha);
-    this.glowCircle(u.x, cy, 9 * q, accent, 0.6 + 0.3 * punch, 14 * q);
-    // 旋轉（以腳邊為軸）
-    c.translate(u.x, cy + 6 * q); c.rotate(deg * Math.PI / 180); c.translate(-u.x, -(cy + 6 * q));
-
-    if (!sideOnly) {
-      c.save();
-      c.translate(u.x + shake * q, cy);
-      c.scale(q * Math.max(fx, 0.03), q);
-
-      // 腿與靴子；腳底推進火焰（長度由真實移動速度決定，飛行時最長）
+      // 腿：短短的小腿＋圓圓的靴子；腳底推進火焰（長度由真實移動速度決定）
       const flame = 2.2 + 5.5 * u.thrust + 3 * u.wFly + 0.9 * Math.sin(this.ms / 55 + u.x);
       for (const side of [-1, 1]) {
-        const bx = side * (3.4 + 2.2 * u.wSit - 1.6 * u.wFly);
-        c.save(); c.translate(bx, 14 - drop); c.scale(1, flame);
+        const bx = side * (2.6 + 1.6 * u.wSit - 1.2 * u.wFly);
+        c.save(); c.translate(bx, 12 - drop); c.scale(1, flame);
         this.fillPath(FlameGeo, rgba('#ffb347', 0.6 + 0.4 * u.thrust));
         c.restore();
-        this.fillRR(bx - 1.8, 4.5, 3.6, 7 - drop, 0.8, rgba(Silver), rgba(SilverDark), 0.6); // 腿
-        this.fillRR(bx - 2.6, 10.8 - drop, 5.2, 3.4, 1, rgba(Navy), rgba(NavyLight), 0.6); // 藍色重靴
+        this.fillRR(bx - 1.4, 4, 2.8, 6.4 - drop, 1.3, rgba(T.body), rgba(T.bodyEdge), 0.6);
+        this.ellipse(bx + side * 0.3, 10.6 - drop, 2.6, 1.8, rgba(T.boot), rgba(T.bootEdge), 0.6);
       }
-      c.fillStyle = rgba(Dark); c.fillRect(-4.6, 3.6, 9.2, 2.6); // 腰
 
-      // 手臂：每個動作各有一個目標角度（0＝垂下，往外舉為正），依權重混合；攻擊時雙手都朝向目標並伸縮
+      // 手臂：每個動作各有一個目標角度（0＝垂下，往外舉為正，負＝往內）；站／坐時手放在鍵盤上輪流敲
       const lead = u.lean >= 0 ? 1 : -1;
-      const aimDeg = Math.atan2(-u.aimX, u.aimY) * 180 / Math.PI;
-      const tips: { x: number; y: number; p: number }[] = [{ x: 0, y: 0, p: 0 }, { x: 0, y: 0, p: 0 }]; // 兩個拳頭尖端與各自的出拳程度
-      const arms = (): void => { // 平常畫在胸甲後面；攻擊時改畫在前面（一隻手要橫過胸前）
-        for (const side of [-1, 1]) {
-          let a = lerp(6, 22, u.wSit);
-          a = lerp(a, side === lead ? 158 : 26, u.wFly);
-          a = lerp(a, 165, u.wCheer);
-          if (side === u.waveSide) a = lerp(a, 150 + 18 * Math.sin(this.ms / 110), u.wWave); // 揮手：一隻手舉高左右擺
-          a = lerp(a, 55 + 14 * Math.sin(this.ms / 60 + side), u.wHurt);
-          let theta = -side * a;
-          const p = side > 0 ? u.punch : u.punchB; // 兩手錯開半個週期：一左一右輪流出拳
-          const ext = 7.5 * p * u.wAttack;
-          theta = lerp(theta, aimDeg - side * 6, u.wAttack); // 雙手都朝向目標（左右各偏 6°）
-          const len = 7 + ext;
-          c.save();
-          c.translate(side * 8.4, -2.5); c.rotate(theta * Math.PI / 180); c.translate(-side * 8.4, 2.5);
-          this.fillRR(side * 8.4 - 1.5, -2.5, 3, len, 0.8, rgba(Silver), rgba(SilverDark), 0.6); // 手臂
-          this.circle(side * 8.4, -2.5 + len + 1.1, 2.1, rgba(Navy), rgba(NavyLight), 0.6); // 拳頭
-          this.ellipse(side * 8.4, -2.5 + len + 3.2, 3.4, 1.1, rgba('#e6e9ee'), rgba(Gold), 0.6); // 拳盾（小飛碟）
-          c.restore();
-          const rad = theta * Math.PI / 180; // 拳頭尖端（單位座標）
-          tips[side > 0 ? 1 : 0] = { x: side * 8.4 - (len + 4) * Math.sin(rad), y: -2.5 + (len + 4) * Math.cos(rad), p: p * u.wAttack };
-        }
+      const tips: { x: number; y: number; p: number }[] = [];
+      const typeAt = (side: number): number => (m.reduceMotion ? 0.3 : (Math.sin(this.ms / (95 - 40 * u.wAttack) + side * 2.1 + u.seed) * 0.5 + 0.5) * (0.45 + 0.55 * u.wAttack));
+      const arm = (side: number): void => {
+        let a = lerp(5, 20, u.wSit);
+        a = lerp(a, -14, wLap);
+        a = lerp(a, side === lead ? 158 : 26, u.wFly);
+        a = lerp(a, 165, u.wCheer);
+        if (side === u.waveSide) a = lerp(a, 150 + 18 * Math.sin(this.ms / 110), u.wWave);
+        a = lerp(a, 55 + 14 * Math.sin(this.ms / 60 + side), u.wHurt);
+        const tap = typeAt(side) * wLap;
+        const theta = -side * a;
+        const len = 6.6 + tap;
+        const px = side * 5.1, py = -2;
+        c.save(); c.translate(px, py); c.rotate(theta * Math.PI / 180);
+        this.fillRR(-1.3, -0.6, 2.6, len + 0.6, 1.3, rgba(T.body), rgba(T.bodyEdge), 0.6);
+        this.circle(0, len + 0.5, 1.75, rgba(T.hand), rgba(T.bodyEdge), 0.5);
+        c.restore();
+        const rad = theta * Math.PI / 180;
+        tips.push({ x: px - (len + 0.5) * Math.sin(rad), y: py + (len + 0.5) * Math.cos(rad), p: tap });
       };
-      if (u.wAttack <= 0.5) arms();
+      const armsAfter = wLap > 0.5 || u.wAttack > 0.5; // 手在筆電前面（敲鍵盤）；其餘時候畫在身體後面
+      if (!armsAfter) { arm(-1); arm(1); }
 
-      this.fillPath(ChestGeo, rgba(Red), rgba(RedLight), 0.6); // 紅色胸甲
-      for (const side of [-1, 1]) this.fillRR(side * 7.2 - 2.4, -6.2, 4.8, 4.2, 1.2, rgba(Red), rgba(RedLight), 0.6); // 肩甲
-      this.glowCircle(0, -0.8, 2.2, accent, 1, 5);
-      this.circle(0, -0.8, 2 + 0.5 * punch, rgba(accent), rgba('#ffffff', 0.8), 0.5); // 胸口核心（出拳時變亮）
-      if (u.wAttack > 0.5) arms();
+      // 身體：圓潤的小身體、肚子上的發光核心、圍巾
+      this.fillRR(-4.4, -3.6, 8.8, 8.2, 3.2, rgba(T.body), rgba(T.bodyEdge), 0.7);
+      this.fillRR(-2.6, -1.8, 5.2, 4.6, 1.8, rgba(T.belly));
+      this.glowCircle(0, 0.5, 1.2, accent, 0.9, 4);
+      this.circle(0, 0.5, 1.1 + 0.25 * Math.sin(this.ms / 260), rgba(accent), rgba('#ffffff', 0.85), 0.4);
+      this.fillRR(-4.7, -4.5, 9.4, 2, 1, rgba(T.trim));
+      this.fillRR(2.6, -3.2, 1.9, 3.4, 0.9, rgba(T.trim));
 
-      this.ellipse(0, -9, 3.9, 3.5, rgba(Silver), rgba(SilverDark), 0.6); // 頭盔
-      for (const side of [-1, 1]) { // 金色彎月長角
-        c.save(); c.scale(side, 1);
-        this.fillPath(HornGeo, null, rgba(Gold), 1.5, true);
+      // 頭：大大的圓頭、深色臉板、耳罩、頭頂天線（怪獸是兩支小角）
+      if (T.monster) for (const side of [-1, 1]) { c.save(); c.translate(side * 3.8, -13.7); c.rotate(side * 0.28); this.fillPath(HornCone, rgba('#ffd36b'), rgba('#c9962a'), 0.5); c.restore(); }
+      else {
+        const sway = m.reduceMotion ? 0 : Math.sin(this.ms / 400 + u.seed) * 0.6;
+        this.lineSeg(0, -14.3, sway * 0.5, -16.4, rgba(T.headEdge), 0.7, true);
+        this.glowCircle(sway, -17.1, 1.1, accent, 0.9 + 0.1 * Math.sin(this.ms / 220), 4);
+        this.circle(sway, -17.1, 1.15, rgba(accent), rgba('#ffffff', 0.8), 0.4);
+      }
+      for (const side of [-1, 1]) this.ellipse(side * 6.9, -8.8, 1.3, 1.9, rgba(accent, 0.9), rgba(T.headEdge), 0.6); // 耳罩
+      this.ellipse(0, -9, 6.6, 5.7, rgba(T.head), rgba(T.headEdge), 0.8);
+      this.fillRR(-5.1, -12.2, 10.2, 6.6, 2.9, rgba(T.face));
+      if (wLap > 0.3) this.glowCircle(0, -7, 3.2, accent, 0.22 * wLap, 7); // 螢幕的光打在臉上
+      const look = m.reduceMotion ? 0 : Math.min(0.9, Math.max(-0.9, u.tilt * 3));
+      const down = 0.5 * wLap; // 盯著螢幕：視線往下
+      this.chibiEyes(m, u, [-2.3, 2.3], -9.4, eye, look, down);
+      for (const side of [-1, 1]) this.ellipse(side * 3.9, -7.5, 0.95, 0.5, rgba('#ff8fa8', 0.6)); // 腮紅
+      this.chibiMouth(u, 0, -7.3, eye, T.monster);
+
+      // 筆電：背蓋朝外、發光標誌；手在上面輪流敲
+      if (wLap > 0.02) {
+        c.save(); c.globalAlpha *= wLap; c.translate(0, (1 - wLap) * 4);
+        this.fillRR(-8, 0.4, 16, 8.4, 1.6, rgba(T.lid), rgba(T.lidEdge), 0.8);
+        this.fillRR(-8.8, 8.4, 17.6, 1.3, 0.65, rgba(T.lidEdge));
+        this.glowCircle(0, 4.5, 1.7, accent, 0.5 + 0.25 * Math.sin(this.ms / 300), 5);
+        this.circle(0, 4.5, 1.15, rgba(accent), rgba('#ffffff', 0.7), 0.4);
+        if (!m.reduceMotion) for (let i = 0; i < 3; i++) { // 螢幕飄出的資料小方塊
+          const t = (this.ms / 1100 + i / 3 + u.seed * 0.37) % 1;
+          this.fillRR((i - 1) * 4.4 + Math.sin(t * 6 + i) * 0.8, 0.2 - t * 6, 0.9, 0.9, 0.25, rgba(accent, (1 - t) * 0.85 * (0.35 + 0.65 * u.wAttack)));
+        }
         c.restore();
       }
-      this.fillPath(CrestGeo, rgba(Red)); // 頭頂紅冠
-      this.fillRR(-2.8, -10.4, 5.6, 2.4, 1, rgba(Dark)); // 面罩
-      const look = m.reduceMotion ? 0 : Math.min(0.9, Math.max(-0.9, u.tilt * 3)); // 眼睛朝飛行方向偏一點
-      for (const side of [-1, 1]) this.ellipse(side * 1.4 + look, -9.2, 0.95, 0.6, rgba(eye));
-
-      for (const t of tips) // 出拳命中的火花（每個拳頭各一個）
-        if (t.p > 0.15 && u.wAttack < 0.5) this.glowCircle(t.x, t.y, 1.8 * (0.6 + 0.8 * t.p), sparkColor(u, '#ffd36b'), Math.min(1, t.p * 1.2), 6);
+      if (armsAfter) { arm(-1); arm(1); }
+      for (const t of tips) if (t.p > 0.8 && wLap > 0.5) this.glowCircle(t.x, t.y, 1.1, accent, 0.7, 4); // 按下去的小火花
       c.restore();
     }
 
-    if (sx > 0.03) this.drawAlienSide(u, q, cy, sx, accent, eye); // 側面剪影（攻擊時）
+    if (sx > 0.03) this.drawChibiSide(m, u, q, cy, sx, accent, eye, T, spread, flap, wLap);
     c.restore();
   }
 
-  // ── 側面剪影（攻擊用）：面向 +x，原點＝胸口中心；face＝−1 時整個鏡射 ──────────────────────
-  private drawAlienSide(u: FlowAlien, q: number, cy: number, sx: number, accent: string, eye: string): void {
-    const Silver = '#c9d1da', SilverDark = '#8e99a6', Red = '#d8322b', RedLight = '#ff7a6a', Navy = '#2b4aa6',
-      NavyDark = '#1f3680', NavyLight = '#7aa0ff', Gold = '#f2c230', Dark = '#12161c', Pack = '#3a4452';
+  // ── 側面（操作電腦用）：面向 +x，原點＝胸口中心；face＝−1 時整個鏡射。側身坐著，面前是筆電，雙手輪流敲鍵盤 ────────
+  private drawChibiSide(m: FlowModel, u: FlowAlien, q: number, cy: number, sx: number, accent: string, eye: string, T: Chibi, spread: number, flap: number, wLap: number): void {
     const c = this.ctx;
     c.save();
     c.translate(u.x, cy);
     c.scale(q * sx * u.face, q);
 
-    // 背包推進器與往後噴的火焰
-    const flame = 2 + 4.5 * u.thrust + 0.9 * Math.sin(this.ms / 55 + u.x);
-    c.save(); c.translate(-4.6, 2.2); c.rotate(28 * Math.PI / 180); c.scale(1.2, flame);
-    this.fillPath(FlameGeo, rgba('#ffb347', 0.6 + 0.4 * u.thrust));
+    if (T.monster) { // 小翅膀往後上方、尾巴往後甩
+      c.save(); c.translate(-1.4, -3.4); c.scale(-spread * 0.5, spread * 0.5 * (1 + flap));
+      this.fillPath(WingGeo, rgba('#ff7a7a'), rgba('#ffd36b'), 1.6);
+      c.restore();
+      this.fillPath(SideTailGeo, null, rgba(T.trim), 1.8, true);
+      this.circle(-15.5, 0, 1.5, rgba(T.trim), rgba('#ffffff', 0.7), 0.4);
+    }
+    // 背包推進器的火焰（往後噴）
+    const flame = 1.6 + 4 * u.thrust + 0.8 * Math.sin(this.ms / 55 + u.x);
+    c.save(); c.translate(-4, 2.4); c.rotate(26 * Math.PI / 180); c.scale(1.1, flame);
+    this.fillPath(FlameGeo, rgba('#ffb347', 0.5 + 0.4 * u.thrust));
     c.restore();
-    this.fillRR(-6.4, -6, 3.4, 8.4, 1, rgba(Pack), rgba(SilverDark), 0.6);
 
-    // 腿：後腳往後、前腳往前（弓步），靴子朝前
-    for (const [hx, th] of [[-1.0, 18], [1.2, -16]] as const) {
-      c.save(); c.translate(hx, 4.5); c.rotate(th * Math.PI / 180); c.translate(-hx, -4.5);
-      this.fillRR(hx - 1.7, 4.5, 3.4, 7.5, 0.8, rgba(Silver), rgba(SilverDark), 0.6);
+    // 腿：短腿＋圓靴（腳尖朝前）
+    for (const [hx, th] of [[-1.5, 10], [1.5, -10]] as const) {
+      c.save(); c.translate(hx, 4); c.rotate(th * Math.PI / 180);
+      this.fillRR(-1.4, 0, 2.8, 6.2, 1.3, rgba(T.body), rgba(T.bodyEdge), 0.6);
       c.restore();
       const rad = th * Math.PI / 180;
-      const tx = hx - 7.5 * Math.sin(rad), ty = 4.5 + 7.5 * Math.cos(rad);
-      this.fillRR(tx - 2.4, ty - 0.6, 6.4, 3.2, 1, rgba(Navy), rgba(NavyLight), 0.6); // 靴子（腳尖朝前）
+      this.ellipse(hx - 6.4 * Math.sin(rad) + 0.9, 4 + 6.4 * Math.cos(rad) + 0.3, 2.7, 1.7, rgba(T.boot), rgba(T.bootEdge), 0.6);
     }
-    c.fillStyle = rgba(Dark); c.fillRect(-3.2, 3.4, 6.4, 2.6); // 腰
 
-    // 遠側的手（畫在身體後面、顏色暗一點）→ 身體 → 近側的手 → 肩甲：兩手輪流出拳（punch / punchB）
+    // 鍵盤上的手：以肩膀為軸，打字時前臂小幅伸縮（punch／punchB 本來就是一左一右錯開半個週期）
     const tips: { x: number; y: number; p: number }[] = [];
     const arm = (px: number, py: number, p: number, far: boolean): void => {
-      const theta = lerp(-30, -92, p); // 收回時拳頭在胸前（斜下），打出去時水平向前
-      const len = 7 + 7.5 * p;
-      c.save(); c.translate(px, py); c.rotate(theta * Math.PI / 180); c.translate(-px, -py);
-      this.fillRR(px - 1.4, py, 2.8, len, 0.8, rgba(far ? SilverDark : Silver), rgba(SilverDark), 0.6);
-      this.circle(px, py + len + 1.1, 2.0, rgba(far ? NavyDark : Navy), rgba(NavyLight), 0.6); // 拳頭
-      this.ellipse(px, py + len + 3.2, 3.4, 1.1, rgba(far ? '#aab2bd' : '#e6e9ee'), rgba(Gold), 0.6); // 拳盾（側看是一條橫線）
+      const theta = -41 - 3.5 * p;
+      const len = 10 + 0.7 * p;
+      c.save(); c.translate(px, py); c.rotate(theta * Math.PI / 180);
+      this.fillRR(-1.2, -0.7, 2.4, len + 0.7, 1.2, rgba(far ? T.bodyEdge : T.body), rgba(T.bodyEdge), 0.6);
+      this.circle(0, len + 0.5, 1.6, rgba(far ? T.handDim : T.hand), rgba(T.bodyEdge), 0.5);
       c.restore();
       const rad = theta * Math.PI / 180;
-      tips.push({ x: px - (len + 4) * Math.sin(rad), y: py + (len + 4) * Math.cos(rad), p });
+      tips.push({ x: px - (len + 0.5) * Math.sin(rad), y: py + (len + 0.5) * Math.cos(rad), p });
     };
-    arm(-0.6, -3.2, u.punchB, true);
-    this.fillPath(ChestSideGeo, rgba(Red), rgba(RedLight), 0.6); // 側面的胸甲
-    this.glowCircle(2.2, -0.8, 1.5, accent, 1, 4);
-    this.circle(2.2, -0.8, 1.3, rgba(accent), rgba('#ffffff', 0.8), 0.4); // 胸口核心（在前面）
-    arm(0.6, -3.4, u.punch, false);
-    this.circle(0, -4.2, 2.7, rgba(Red), rgba(RedLight), 0.6); // 肩甲
+    arm(-0.4, -2.4, u.punchB, true);
 
-    // 頭：頭盔、面罩在前面、單眼、一支向前彎的角、紅冠
-    this.ellipse(0.6, -9, 3.6, 3.5, rgba(Silver), rgba(SilverDark), 0.6);
-    this.fillPath(HornSideGeo, null, rgba(Gold), 1.5, true);
-    this.fillPath(CrestSideGeo, rgba(Red));
-    this.fillRR(1.0, -10.3, 3.0, 2.4, 1, rgba(Dark));
-    this.ellipse(2.7, -9.1, 0.95, 0.6, rgba(eye));
+    // 身體與圍巾（圍巾尾巴往後飄）
+    this.fillRR(-3.7, -3.6, 7.4, 8.2, 3.1, rgba(T.body), rgba(T.bodyEdge), 0.7);
+    this.fillRR(0.2, -1.8, 3, 4.4, 1.5, rgba(T.belly));
+    this.glowCircle(1.7, 0.4, 1, accent, 0.9, 4);
+    this.circle(1.7, 0.4, 1, rgba(accent), rgba('#ffffff', 0.85), 0.4);
+    this.fillRR(-3.9, -4.5, 7.8, 2, 1, rgba(T.trim));
+    const flutter = m.reduceMotion ? 0 : Math.sin(this.ms / 140 + u.seed) * 0.7;
+    this.fillPath(poly([-3.6, -3.9], [-7.8, -4.6 + flutter], [-7.2, -2.4 + flutter], [-3.4, -2.6]), rgba(T.trim));
 
-    for (const t of tips) // 命中火花（拳頭在最前面）
-      if (t.p > 0.15) this.glowCircle(t.x, t.y, 1.8 * (0.6 + 0.8 * t.p), sparkColor(u, '#ffd36b'), Math.min(1, t.p * 1.2), 6);
+    // 筆電：底座在前方，螢幕立在最遠端、朝向機器人（側面只看得到一條發光的邊）
+    this.fillRR(3.2, 5.8, 10.6, 1.7, 0.8, rgba(T.lid), rgba(T.lidEdge), 0.7);
+    for (const kx of [5, 7, 9, 11]) this.fillRR(kx, 5.35, 1.3, 0.5, 0.2, rgba(accent, 0.75)); // 鍵帽
+    c.save(); c.translate(13.2, 5.9); c.rotate(16 * Math.PI / 180);
+    this.fillRR(-0.8, -10, 1.6, 10, 0.7, rgba(T.lid), rgba(T.lidEdge), 0.6);
+    this.fillRR(-1.7, -9.4, 1, 8.8, 0.45, rgba(accent, 0.95)); // 螢幕發光面
+    c.restore();
+    this.glowCircle(11.2, 1.6, 4, accent, 0.5, 8);
+    for (let i = 0; i < 4 && !m.reduceMotion; i++) { // 資料小方塊朝目標飛出去
+      const t = (this.ms / 800 + i / 4) % 1;
+      const lx = u.aimX * u.face, ly = u.aimY;
+      this.fillRR(15 + lx * t * 11 - 0.5, 0.5 + ly * t * 11 - 0.5, 1, 1, 0.25, rgba(sparkColor(u, accent), (1 - t) * 0.9));
+    }
+    arm(0.6, -2.6, u.punch, false);
+
+    // 頭：側面的圓頭、耳罩、臉板在前面、一隻眼睛、腮紅、微笑
+    if (T.monster) { c.save(); c.translate(0.2, -13.9); c.rotate(0.12); this.fillPath(HornCone, rgba('#ffd36b'), rgba('#c9962a'), 0.5); c.restore(); }
+    else {
+      const sway = m.reduceMotion ? 0 : Math.sin(this.ms / 400 + u.seed) * 0.6;
+      this.lineSeg(-0.6, -14.3, -0.9 + sway * 0.5, -16.4, rgba(T.headEdge), 0.7, true);
+      this.glowCircle(-1 + sway, -17.1, 1.1, accent, 0.9, 4);
+      this.circle(-1 + sway, -17.1, 1.15, rgba(accent), rgba('#ffffff', 0.8), 0.4);
+    }
+    this.ellipse(0.4, -9, 5.9, 5.7, rgba(T.head), rgba(T.headEdge), 0.8);
+    this.ellipse(-0.4, -8.8, 1.5, 1.9, rgba(accent, 0.9), rgba(T.headEdge), 0.6); // 耳罩
+    this.fillRR(1.2, -12.1, 5, 6.4, 2.6, rgba(T.face));
+    this.glowCircle(4.2, -7.2, 2.4, accent, 0.2, 6);
+    this.chibiEyes(m, u, [4], -9.4, eye, 0.5, 0.5 * wLap);
+    this.ellipse(3, -7.5, 0.9, 0.5, rgba('#ff8fa8', 0.6));
+    this.chibiMouth(u, 4.9, -7.2, eye, T.monster);
+
+    for (const t of tips) if (t.p > 0.7) this.glowCircle(t.x, t.y, 1.2, sparkColor(u, accent), 0.8, 4); // 敲下去的小火花
     c.restore();
   }
 

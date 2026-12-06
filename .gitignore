@@ -4,3 +4,4 @@ dist/
 .vscode-test/
 .playwright-cli/
 output/
+test/gallery.js

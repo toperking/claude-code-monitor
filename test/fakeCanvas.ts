@@ -33,6 +33,7 @@ export function fakeCanvas(rec: Recorded): HTMLCanvasElement {
       if (k in state) return state[k];
       if (k === 'measureText') return () => ({ width: 0 });
       if (k === 'beginPath') return () => { lastArc = null; };
+      if (k === 'ellipse') return (x: number, y: number, rx: number) => { lastArc = { x, y, r: rx }; }; // 橢圓當成圓記（r＝水平半徑）
       if (k === 'arc') return (x: number, y: number, r: number) => { lastArc = { x, y, r }; };
       if (k === 'fill') return (p?: unknown) => {
         if (p instanceof FakePath) rec.fills.push({ path: p, fill: state.fillStyle });
